@@ -86,3 +86,7 @@ tasks:
     desc: 'Run the benchmarks of the test suite.'
     cmds:
       - go test -bench=. ./...
+  smoke:
+    desc: 'Build and run the CLI smoke test suite against testdata.'
+    cmds:
+      - go test -v -count=1 -run TestCLI .

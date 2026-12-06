@@ -4,6 +4,7 @@
 package app_test
 
 import (
+	"archive/zip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -288,5 +289,131 @@ func TestSeparatorHomePrefix(t *testing.T) {
 	got := c.Separator(sibling)
 	if strings.Contains(got, "~jamin") {
 		t.Errorf("Separator(%q) corrupted sibling path: %q", sibling, got)
+	}
+}
+
+func TestSave(t *testing.T) {
+	t.Parallel()
+
+	out := t.TempDir()
+	c := &app.Config{
+		SaveName: out,
+		Quiet:    true,
+	}
+	c.SetTest()
+	if err := c.WalkDir(testdata); err != nil {
+		t.Fatalf("WalkDir() error = %v", err)
+	}
+
+	saved := filepath.Join(out, "test-with-comment-zipcomment.txt")
+	info, err := os.Stat(saved)
+	if err != nil {
+		t.Fatalf("saved file missing: %v", err)
+	}
+	if info.Size() == 0 {
+		t.Errorf("saved file is empty")
+	}
+
+	// Second run without Overwrite should skip the existing file.
+	c2 := &app.Config{
+		SaveName:  out,
+		Overwrite: false,
+		Quiet:     true,
+	}
+	c2.SetTest()
+	if err := c2.WalkDir(testdata); err != nil {
+		t.Fatalf("second WalkDir() error = %v", err)
+	}
+
+	// Third run with Overwrite and Now should rewrite the file.
+	c3 := &app.Config{
+		SaveName:  out,
+		Overwrite: true,
+		Now:       true,
+		Quiet:     true,
+	}
+	c3.SetTest()
+	if err := c3.WalkDir(testdata); err != nil {
+		t.Fatalf("third WalkDir() error = %v", err)
+	}
+}
+
+func TestReadModes(t *testing.T) {
+	t.Parallel()
+
+	makeZip := func(name, comment string) string {
+		t.Helper()
+		p := filepath.Join(t.TempDir(), name)
+		f, err := os.Create(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := zip.NewWriter(f)
+		if err := w.SetComment(comment); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	tests := []struct {
+		name    string
+		comment string
+		raw     bool
+		want    string
+	}{
+		{"raw", "hello\xfe", true, "hello\xfe"},
+		{"torrentzip", "TORRENTZIPPED-12345678", false, ""},
+		{"whitespace", "   \r\n\t  ", false, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p := makeZip(tt.name+".zip", tt.comment)
+			got, err := app.Read(p, tt.raw)
+			if err != nil {
+				t.Fatalf("Read() error = %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("Read() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWriteLog(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", tmp)
+	t.Setenv("HOME", tmp)
+	t.Setenv("LOCALAPPDATA", tmp)
+
+	c := &app.Config{
+		Log:      true,
+		SaveName: tmp,
+	}
+	c.SetTimer()
+	if err := c.WriteLog("test entry"); err != nil {
+		t.Fatalf("WriteLog() error = %v", err)
+	}
+	logPath := c.LogName()
+	if logPath == "" {
+		t.Fatal("LogName() is empty after WriteLog")
+	}
+
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "Zip Comment Log") || !strings.Contains(content, "test entry") {
+		t.Errorf("unexpected log content: %q", content)
+	}
+	if c.Timer() <= 0 {
+		t.Errorf("Timer() = %v, want > 0", c.Timer())
 	}
 }
