@@ -66,7 +66,7 @@ func TestCLI(t *testing.T) {
 			name:        "help",
 			args:        []string{"-h"},
 			wantCode:    0,
-			wantContain: []string{"Usage:", "Options:"},
+			wantContain: []string{"Usage:", "Output:", "Scanning:", "Saving:"},
 		},
 		{
 			name:        "no args",

@@ -19,6 +19,10 @@ import (
 	"github.com/gookit/color"
 )
 
+// Hidden dev flags that are intentionally omitted from help output:
+//   -log                    create a debug logfile in the user app data directory
+//   -help-os=windows|linux  print platform specific help output
+
 var (
 	//go:embed embed/logo.txt
 	brand string
@@ -52,8 +56,6 @@ func main() {
 		"show every comment, including all the duplicates")
 	flag.BoolVar(&configs.Now, "now", false,
 		"do not use the last modification date sourced from the zip files")
-	flag.BoolVar(&configs.Log, "log", false,
-		"create a logfile for debugging")
 	flag.BoolVar(&configs.Overwrite, "overwrite", false,
 		"overwrite any previously exported comment text files")
 	flag.BoolVar(&configs.Quiet, "quiet", false,
@@ -64,6 +66,12 @@ func main() {
 		"save the comments to this directory as unique named text files")
 	ver := flag.Bool("version", false,
 		"version and information for this program")
+
+	// Hidden dev flags (see top of file).
+	flag.BoolVar(&configs.Log, "log", false,
+		"create a logfile for debugging")
+	helpOS := flag.String("help-os", "",
+		"hidden dev flag: print help for windows or linux")
 
 	aliasA := flag.Bool("a", false, "alias for all")
 	aliasF := flag.Bool("f", false, "alias for regular file")
@@ -79,7 +87,7 @@ func main() {
 	}
 	flag.Parse()
 	quiet := configs.Quiet || *aliasQ
-	flags(*ver || *aliasV, quiet)
+	flags(*ver || *aliasV, quiet, *helpOS)
 
 	// parse aliases
 	if *aliasF {
@@ -121,7 +129,12 @@ func main() {
 	}
 }
 
-func flags(showVer, quiet bool) {
+func flags(showVer, quiet bool, helpOS string) {
+	if helpOS != "" {
+		helpForOS(os.Stderr, !quiet, strings.ToLower(helpOS))
+		os.Exit(0)
+	}
+
 	// convenience for when a help or version flag is passed as an argument
 	for _, arg := range flag.Args() {
 		showLogo := !quiet
@@ -156,25 +169,21 @@ func flags(showVer, quiet bool) {
 }
 
 func helpPosix(w io.Writer) {
-	const ps = string(os.PathSeparator)
 	fmt.Fprintln(w, "    zipcmt [options] <directories>")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Examples:")
 	fmt.Fprint(w, color.Info.Sprint("    zipcmt .\t\t\t\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# Basic scan (current directory)"))
-	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -save=/comments ~%sDownloads\t", ps))
+		color.Note.Sprint("# scan the current directory"))
+	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -save=/zip-finds .\t\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# Save comments from downloads"))
-	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet -raw /archive\t\t"))
+		color.Note.Sprint("# save found comments to directory zip-finds"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet -raw /archives .\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# Fast scan, original encoding"))
+		color.Note.Sprint("# run a fast scan and print the original texts"))
 	fmt.Fprint(w, color.Info.Sprint("    zipcmt -a -norecursive ./project\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# Show all comments (no subdirs)"))
-	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -quiet %s | grep pattern\t", ps))
-	fmt.Fprintln(w,
-		color.Note.Sprint("# Pipe and filter results"))
+		color.Note.Sprint("# scan project but no subdirs, and show dupe finds"))
 }
 
 func helpWin(w io.Writer) {
@@ -182,24 +191,29 @@ func helpWin(w io.Writer) {
 	fmt.Fprintln(w, "    zipcmt [options] <directories or drive letters>")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Examples:")
-	fmt.Fprint(w, color.Info.Sprint("    zipcmt .\t\t\t"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt .\t\t\t\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# scan the current directory and subdirectories for unique comments"))
-	if hd, err := os.UserHomeDir(); err == nil { //nolint:noinlineerr
-		fmt.Fprintln(w, color.Info.Sprintf("    zipcmt -save=C:\\work %s%sDownloads\t\t", hd, ps))
-		fmt.Fprintln(w, color.Note.Sprint("\t\t\t\t# scan the files and directories in Downloads"+
-			" and save the unique comments to 'C:\\work'"))
-	}
-	fmt.Fprint(w, color.Info.Sprint("    zipcmt -save=C:\\work C:\t"))
+		color.Note.Sprint("# scan the current directory"))
+	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -save=C:\\zipfinds .\t\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# scan the 'C' drive and save the unique comments to the 'C:\\work' directory"))
-	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet C: D: | more\t"))
+		color.Note.Sprint("# save found comments to directory zipfinds"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -save=C:\\zipfinds D:\t\t"))
 	fmt.Fprintln(w,
-		color.Note.Sprint("# scan the 'C' and 'D' drives to view the unique comments in a page reader"))
+		color.Note.Sprint("# scan the 'D' drive and save found comments to zipfinds"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -raw -save=C:\\zipfinds D:\t"))
+	fmt.Fprintln(w,
+		color.Note.Sprint("# scan the 'D' drive and save the original found comments"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet C: D: | more\t\t"))
+	fmt.Fprintln(w,
+		color.Note.Sprint("# scan drives 'C', 'D', view finds in a page reader"))
 }
 
 // Help, usage and examples.
 func help(w io.Writer, logo bool) {
+	helpForOS(w, logo, runtime.GOOS)
+}
+
+func helpForOS(w io.Writer, logo bool, goos string) {
 	if logo {
 		fmt.Fprintln(w, brand)
 		fmt.Fprint(w, " Zip Comment is the super-fast, batch zip file-comment viewer and extractor.\n"+
@@ -207,35 +221,50 @@ func help(w io.Writer, logo bool) {
 	}
 
 	fmt.Fprintln(w, "Usage:")
-	if runtime.GOOS == winOS {
+	if goos == winOS {
 		helpWin(w)
 	} else {
 		helpPosix(w)
 	}
 
 	fmt.Fprintln(w, "\nTips:")
-	optimal(w)
-	fmt.Fprintf(w, "     • Texts are saved as modern UTF-8.\n       If they look broken, use -raw for the originals.\n")
-	fmt.Fprintf(w, "     • Use -quiet for large directories to reduce output\n")
-	fmt.Fprintf(w, "     • -norecursive is much faster for flat directories\n")
-	fmt.Fprintf(w, "     • -export may clutter your source directories\n")
+	fmt.Fprintf(w, "    • %s; use %s to keep original encodings.\n",
+		color.OpBold.Sprint("Comments are converted to UTF-8 by default"), color.Info.Sprint("-raw"))
+	fmt.Fprintf(w, "    • Use %s with %s for faster scans on large collections.\n",
+		color.Info.Sprint("-noprint"), color.Info.Sprint("-save"))
+	fmt.Fprintf(w, "    • Use %s for faster scans on flat directories.\n",
+		color.Info.Sprint("-norecursive"))
+	fmt.Fprintf(w, "    • Avoid %s if you do not want text files written alongside your zip archives.\n",
+		color.Info.Sprint("-export"))
+	optimal(w, goos)
 	fmt.Fprintln(w, "")
-	fmt.Fprintln(w, "Options:")
 
 	const padding = 4
 	tw := tabwriter.NewWriter(w, 0, 0, padding, ' ', 0)
-	// -log is intentionally omitted from help as a hidden dev flag.
-	names := []string{
-		"save", "overwrite", "noprint", "norecursive", "regular", "all", "now", "raw", "export", "quiet", "version",
+	// -log and -help-os are intentionally omitted from help as hidden dev flags.
+	groups := []struct {
+		title string
+		names []string
+	}{
+		{"Output:", []string{"quiet", "noprint", "all", "raw"}},
+		{"Scanning:", []string{"norecursive", "regular"}},
+		{"Saving:", []string{"save", "overwrite", "now", "export"}},
+		{"Other:", []string{"version"}},
 	}
 
-	for name := range slices.Values(names) {
-		if flag.Lookup(name) == nil {
-			fmt.Fprintf(os.Stderr, "flag lookup failure %q: %s\n", name, flag.ErrHelp)
-
-			continue
+	for i, g := range groups {
+		if i > 0 {
+			fmt.Fprintln(tw, "")
 		}
-		helper(tw, name)
+		fmt.Fprintln(tw, g.title)
+		for name := range slices.Values(g.names) {
+			if flag.Lookup(name) == nil {
+				fmt.Fprintf(os.Stderr, "flag lookup failure %q: %s\n", name, flag.ErrHelp)
+
+				continue
+			}
+			helper(tw, name)
+		}
 	}
 
 	tw.Flush()
@@ -248,11 +277,11 @@ func helper(tw *tabwriter.Writer, name string) {
 
 	switch name {
 	case "save":
-		fmt.Fprintf(tw, "    -%v, -%v=DIRECTORY\t%v\n", "s", "save", "save comments to directory")
+		fmt.Fprintf(tw, "    -%v, -%v=DIR\t%v\n", "s", "save", "save comments to directory")
 	case "overwrite":
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "o", "overwrite", "overwrite existing files")
 	case "noprint":
-		fmt.Fprintf(tw, "    -p, -%v\t%v\n", "noprint", "suppress comment output (faster for large scans)")
+		fmt.Fprintf(tw, "    -p, -%v\t%v\n", "noprint", "suppress comment output, faster for large scans")
 	case "norecursive":
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "r", "norecursive", "no subdirectory traversal")
 	case "regular":
@@ -266,20 +295,20 @@ func helper(tw *tabwriter.Writer, name string) {
 	case "export":
 		fmt.Fprintf(tw, "    -%v\t%v\n", "export", "save alongside files")
 	case "quiet":
-		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "q", "quiet", "quiet mode (errors only)")
+		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "q", "quiet", "use to only print the comments and errors")
 	case "version":
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "v", "version", "show version")
 		fmt.Fprintln(tw, "    -h, -help\tshow help")
 	}
 }
 
-func optimal(w io.Writer) {
-	if runtime.GOOS != winOS || w == nil {
+func optimal(w io.Writer, goos string) {
+	if goos != winOS || w == nil {
 		return
 	}
 
-	fmt.Fprintf(w, "     • Windows 'Real-time protection' dramatically reduces performance.\n")
-	fmt.Fprintln(w, "       For large scans you may wish to temporarily disable it.")
+	fmt.Fprintf(w, "    • On Windows, the default 'Real-time Protection' dramatically reduces performance.\n")
+	fmt.Fprintln(w, "      You may wish to disable it while doing large scans.")
 }
 
 // Info prints out the program information and version.
