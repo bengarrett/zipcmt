@@ -1,4 +1,4 @@
-//nolint:exhaustruct_v5
+//nolint:exhaustruct_v5,noinlineerr
 package benchmark_test
 
 import (
@@ -17,7 +17,6 @@ func BenchmarkRead(b *testing.B) {
 	testZip := filepath.Join(b.TempDir(), "test.zip")
 	createZip(b, testZip, "test comment for benchmark")
 
-	b.ResetTimer()
 	for b.Loop() {
 		_, err := app.Read(testZip, false)
 		if err != nil {
@@ -31,7 +30,6 @@ func BenchmarkReadRaw(b *testing.B) {
 	testZip := filepath.Join(b.TempDir(), "test.zip")
 	createZip(b, testZip, "test comment for benchmark")
 
-	b.ResetTimer()
 	for b.Loop() {
 		_, err := app.Read(testZip, true)
 		if err != nil {
@@ -44,17 +42,18 @@ func BenchmarkReadRaw(b *testing.B) {
 func BenchmarkWalkDir(b *testing.B) {
 	tempDir := b.TempDir()
 	for i := range 10 {
-		createZip(b, filepath.Join(tempDir, fmt.Sprintf("test%d.zip", i)), "comment "+string(rune(i)))
+		createZip(b, filepath.Join(tempDir, fmt.Sprintf("test%d.zip", i)), fmt.Sprintf("comment %d", i))
 	}
 
-	b.ResetTimer()
 	for b.Loop() {
 		config := &app.Config{
 			Print: false,
 			Quiet: true,
 		}
 		config.SetTest()
-		_ = config.WalkDir(tempDir)
+		if err := config.WalkDir(tempDir); err != nil {
+			b.Fatalf("WalkDir failed: %v", err)
+		}
 	}
 }
 
@@ -65,7 +64,6 @@ func BenchmarkWalkDirWithDupes(b *testing.B) {
 		createZip(b, filepath.Join(tempDir, fmt.Sprintf("test%d.zip", i)), "duplicate comment")
 	}
 
-	b.ResetTimer()
 	for b.Loop() {
 		config := &app.Config{
 			Dupes: true,
@@ -73,7 +71,9 @@ func BenchmarkWalkDirWithDupes(b *testing.B) {
 			Quiet: true,
 		}
 		config.SetTest()
-		_ = config.WalkDir(tempDir)
+		if err := config.WalkDir(tempDir); err != nil {
+			b.Fatalf("WalkDir failed: %v", err)
+		}
 	}
 }
 
@@ -84,7 +84,6 @@ func BenchmarkWalkDirNoWalk(b *testing.B) {
 		createZip(b, filepath.Join(tempDir, fmt.Sprintf("test%d.zip", i)), "comment")
 	}
 
-	b.ResetTimer()
 	for b.Loop() {
 		config := &app.Config{
 			NoWalk: true,
@@ -92,7 +91,9 @@ func BenchmarkWalkDirNoWalk(b *testing.B) {
 			Quiet:  true,
 		}
 		config.SetTest()
-		_ = config.WalkDir(tempDir)
+		if err := config.WalkDir(tempDir); err != nil {
+			b.Fatalf("WalkDir failed: %v", err)
+		}
 	}
 }
 
@@ -138,14 +139,15 @@ func BenchmarkLargeDirectory(b *testing.B) {
 		createZip(b, filepath.Join(tempDir, fmt.Sprintf("test%d.zip", i)), fmt.Sprintf("comment %d", i))
 	}
 
-	b.ResetTimer()
 	for b.Loop() {
 		config := &app.Config{
 			Print: false,
 			Quiet: true,
 		}
 		config.SetTest()
-		_ = config.WalkDir(tempDir)
+		if err := config.WalkDir(tempDir); err != nil {
+			b.Fatalf("WalkDir failed: %v", err)
+		}
 	}
 }
 
@@ -167,13 +169,14 @@ func BenchmarkMixedComments(b *testing.B) {
 		}
 	}
 
-	b.ResetTimer()
 	for b.Loop() {
 		config := &app.Config{
 			Print: false,
 			Quiet: true,
 		}
 		config.SetTest()
-		_ = config.WalkDir(tempDir)
+		if err := config.WalkDir(tempDir); err != nil {
+			b.Fatalf("WalkDir failed: %v", err)
+		}
 	}
 }

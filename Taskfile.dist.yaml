@@ -22,8 +22,6 @@ tasks:
     cmds:
       - cmd: clear
         platforms: [linux, darwin, freebsd]
-      - cmd: gci write ./..
-        platforms: [linux]
       - cmd: go fix ./...
       - cmd: gofumpt -w .
       - cmd: golangci-lint run
@@ -53,29 +51,35 @@ tasks:
       - cmd: go build -o {{.BINNAME}}.exe -race -v main.go
         platforms: [windows]
       - cmd: ./{{.BINNAME}} --version
-        platforms: [linux, darwin]
+        platforms: [linux, darwin, freebsd]
       - cmd: ./{{.BINNAME}}.exe --version
         platforms: [windows]
       - cmd: echo "Done!"
   pkg-patch:
     silent: false
-    desc: Update and apply patches to the web server dependencies.
+    desc: Update and apply patches to the module dependencies.
     cmds:
-      - cmd: go get -u=patch -x
+      - cmd: go get -u=patch -x ./...
+      - cmd: go mod tidy
       - cmd: go mod verify
   pkg-update:
     silent: false
-    desc: Update the web server dependencies.
+    desc: Update the module dependencies.
     cmds:
-      - cmd: go get -u -x
-      - cmd: go get go.uber.org/nilaway/cmd/nilaway@latest
+      - cmd: go get -u -x ./...
+      - cmd: go get -tool go.uber.org/nilaway/cmd/nilaway@latest
+      - cmd: go mod tidy
       - cmd: go mod verify
   test:
     desc: 'Run the test suite.'
     cmds:
       - go test -count=1 ./...
+  testc:
+    desc: 'Run the test suite with coverage.'
+    cmds:
+      - go test -cover -count=1 ./...
   testr:
-    desc: 'Run the verbose test suite with the slower race detection.'
+    desc: 'Run the test suite with the slower race detection.'
     cmds:
       - go test -count=1 -race ./...
   testb:

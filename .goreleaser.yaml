@@ -1,6 +1,6 @@
 # GoReleaser configuration
 # https://goreleaser.com
-# .goreleaser.yml
+# .goreleaser.yaml
 #
 # To test this tool and config:
 # goreleaser healthcheck
@@ -31,7 +31,10 @@ builds:
 archives:
   - id: zipcmt
     name_template: >-
-      zipcmt_ {{- if eq .Os "darwin" }} {{- if .Arm64 }}apple_silicon{{ else }}apple_intel_cpu{{ end }} {{- else }}{{ .Os }}{{ end -}}
+      zipcmt_
+      {{- if eq .Os "darwin" }}
+        {{- if eq .Arch "arm64" }}apple_silicon{{ else }}apple_intel_cpu{{ end }}
+      {{- else }}{{ .Os }}{{ end -}}
     files:
       - none*
     formats: ['gz']
@@ -42,11 +45,11 @@ nfpms:
   - id: Linux
     package_name: 'zipcmt'
     file_name_template: 'zipcmt'
-    vendor: Ben Garrett.
+    vendor: Ben Garrett
     homepage: https://github.com/bengarrett/zipcmt
     maintainer: Ben Garrett <code.by.ben@gmail.com>
     description: A batch viewer and extractor for large collections of zip archives.
-    license: LGPL 3.0
+    license: LGPL-3.0-only
     formats:
       - apk
       - deb
@@ -56,12 +59,26 @@ changelog:
   sort: asc
   filters:
     exclude:
+      - '^ci:'
       - '^docs:'
       - '^test:'
-upx:
-  - enabled: false
 release:
-  footer: >-
+  footer: |-
+    Before use, macOS users will need to delete the 'quarantine' extended attribute that is applied to all program downloads that are not notarized for a fee by Apple.
+
+    ```sh
+    xattr -d com.apple.quarantine zipcmt
+    ```
+
+    ### Homebrew
+
+    macOS and Linux users can install via Homebrew:
+
+    ```bash
+    brew tap bengarrett/zipcmt https://github.com/bengarrett/zipcmt
+    brew install bengarrett/zipcmt/zipcmt
+    ```
+
     ---
 
     Released by [GoReleaser](https://github.com/goreleaser/goreleaser).

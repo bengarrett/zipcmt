@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -29,7 +28,8 @@ func (c *Config) Error(err error) {
 	}
 
 	color.Error.Tips(fmt.Sprint(err))
-	if err := c.WriteLog(fmt.Sprintf(format, err)); err != nil {
+	err = c.WriteLog(fmt.Sprintf(format, err))
+	if err != nil {
 		log.Fatal(err)
 	}
 }
@@ -46,12 +46,13 @@ func (c *Config) WriteLog(s string) error {
 	}
 	logPath := c.LogName()
 	if logPath == "" {
-		return fmt.Errorf(format, "", ErrLog)
+		return fmt.Errorf(format, "no", ErrLog)
 	}
 
 	dir := filepath.Dir(logPath)
 	const dPerm = 0o755
-	if err := os.MkdirAll(dir, dPerm); err != nil {
+	err := os.MkdirAll(dir, dPerm)
+	if err != nil {
 		return fmt.Errorf(format, "make directory", err)
 	}
 
@@ -79,18 +80,11 @@ func (c *Config) WriteLog(s string) error {
 		bytes := uint64(len(c.hashes)) * uint64(hashLen)
 		fmt.Fprintf(&buf, "hashes: %s; ", humanize.Bytes(bytes))
 	}
-
-	l := fmt.Sprintf("zip#: %07d; cmmt#: %07d; ", c.Zips, c.Cmmts)
-	if !c.Dupes {
-		const hashLen = 32
-		x := uint64(len(c.hashes)) * uint64(hashLen)
-		l += fmt.Sprintf("hashes: %s; ", humanize.Bytes(x))
-	}
 	if c.SaveName != "" {
-		l += fmt.Sprintf("names: %s; ", humanize.Bytes(uint64(c.names)))
+		fmt.Fprintf(&buf, "names: %s; ", humanize.Bytes(uint64(c.names)))
 	}
-	l += s + "\n"
-	logger.Print(l)
+	buf.WriteString(s)
+	logger.Print(buf.String())
 
 	return nil
 }
@@ -108,10 +102,10 @@ func (c *Config) logHeader(logger *log.Logger) {
 	t := v.Type()
 	const format = "%02d. %s:\t\t%v\n"
 	for i := range v.NumField() {
-		fmt.Fprintf(w, format, i+1, t.Field(i).Name, v.Field(i))
-		if t.Field(i).Name == "test" {
-			break
+		if !t.Field(i).IsExported() {
+			continue
 		}
+		fmt.Fprintf(w, format, i, t.Field(i).Name, v.Field(i))
 	}
 
 	fmt.Fprintln(w)
@@ -127,7 +121,8 @@ func logName() string {
 		if err2 != nil {
 			log.Fatalln(fmt.Errorf("log name user home dir: %w", err2))
 		}
-		name = path.Join(dir, filename)
+		name = filepath.Join(dir, filename)
 	}
+
 	return name
 }

@@ -3,8 +3,10 @@ package cmnt_test
 
 import (
 	"maps"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bengarrett/zipcmt/internal/cmnt"
 )
@@ -51,6 +53,8 @@ func TestExportFind(t *testing.T) {
 		{"none", files, "", ""},
 		{"unique", files, "somefile.txt", "somefile.txt"},
 		{"conflict", files, "file.txt", "file_4.txt"},
+		{"conflict 1", files, "file_1.txt", "file_4.txt"},
+		{"conflict 2", files, "file_2.txt", "file_4.txt"},
 		{"conflict 3", files, "file_3.txt", "file_4.txt"},
 		{"conflict 4", files, "file_4.txt", "file_4.txt"},
 		{"underscores", files, "file_000_1.txt", "file_000_1.txt"},
@@ -59,8 +63,17 @@ func TestExportFind(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := tt.e.Find(tt.fname); got != tt.want {
-				t.Errorf("ExportFind() = %v, want %v", got, tt.want)
+			done := make(chan string, 1)
+			go func() {
+				done <- tt.e.Find(tt.fname)
+			}()
+			select {
+			case got := <-done:
+				if got != tt.want {
+					t.Errorf("ExportFind() = %v, want %v", got, tt.want)
+				}
+			case <-time.After(100 * time.Millisecond):
+				t.Fatalf("ExportFind(%q) timed out", tt.fname)
 			}
 		})
 	}
@@ -112,6 +125,7 @@ func TestValid(t *testing.T) {
 
 func TestExport_Unique(t *testing.T) {
 	t.Parallel()
+	dest := t.TempDir()
 	tests := []struct {
 		name         string
 		existing     cmnt.Export
@@ -124,23 +138,26 @@ func TestExport_Unique(t *testing.T) {
 			name:         "first unique file",
 			existing:     make(cmnt.Export),
 			zipPath:      "test.zip",
-			dest:         "/tmp",
+			dest:         dest,
 			wantContains: "test-zipcomment.txt",
 			wantCount:    1,
 		},
 		{
 			name:         "duplicate filename",
-			existing:     cmnt.Export{"/tmp/test-zipcomment.txt": true},
+			existing:     cmnt.Export{filepath.Join(dest, "test-zipcomment.txt"): true},
 			zipPath:      "test.zip",
-			dest:         "/tmp",
+			dest:         dest,
 			wantContains: "test",
 			wantCount:    1,
 		},
 		{
-			name:         "multiple duplicates",
-			existing:     cmnt.Export{"/tmp/test-zipcomment.txt": true, "/tmp/test_1-zipcomment.txt": true},
+			name: "multiple duplicates",
+			existing: cmnt.Export{
+				filepath.Join(dest, "test-zipcomment.txt"):   true,
+				filepath.Join(dest, "test_1-zipcomment.txt"): true,
+			},
 			zipPath:      "test.zip",
-			dest:         "/tmp",
+			dest:         dest,
 			wantContains: "test",
 			wantCount:    1,
 		},

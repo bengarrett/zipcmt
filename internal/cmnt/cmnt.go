@@ -23,14 +23,11 @@ func (e Export) Unique(zipPath, dest string) string {
 	base := filepath.Base(zipPath)
 	name := strings.TrimSuffix(base, filepath.Ext(base)) + Filename
 
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		name = strings.ToLower(name)
 	}
 
-	path := filepath.Join(dest, name)
-	if f := e.Find(path); f != path {
-		path = f
-	}
+	path := e.Find(filepath.Join(dest, name))
 	e[path] = true
 
 	return path
@@ -46,30 +43,22 @@ func (e Export) Find(name string) string {
 		return name
 	}
 
-	i := 0
 	const maximum = 9999
-	const req = 1
-	for {
-		i++
-		ext := filepath.Ext(name)
-		base := strings.TrimSuffix(name, ext)
-		a := strings.Split(base, "_")
-		if len(a) < req {
-			break
-		}
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	i := 1
 
-		n, err := strconv.Atoi(a[len(a)-1])
-		if err == nil {
-			i = n
-			base = strings.Join(a[0:len(a)-1], "_")
+	if a := strings.Split(base, "_"); len(a) > 1 {
+		if n, err := strconv.Atoi(a[len(a)-1]); err == nil {
+			i = n + 1
+			base = strings.Join(a[:len(a)-1], "_")
 		}
-		s := base + "_" + strconv.Itoa(i+1) + ext
+	}
+
+	for ; i <= maximum; i++ {
+		s := base + "_" + strconv.Itoa(i) + ext
 		if !e[s] {
 			return s
-		}
-
-		if i > maximum {
-			break
 		}
 	}
 

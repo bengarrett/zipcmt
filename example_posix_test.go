@@ -1,6 +1,5 @@
 //go:build !windows
 
-//nolint:exhaustruct_v5
 package main_test
 
 // © Ben Garrett https://github.com/bengarrett/zipcmt

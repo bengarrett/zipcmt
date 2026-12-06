@@ -70,7 +70,7 @@ func (i *internal) SetTimer() {
 	i.timer = time.Now()
 }
 
-// SetLog returns the full path to the log file.
+// LogName returns the full path to the log file.
 func (i *internal) LogName() string {
 	return i.log
 }
@@ -150,6 +150,7 @@ func (c *Config) WalkDirs() {
 	// sanitize the export directory
 	if err := c.Clean(); err != nil {
 		c.Error(err)
+		return
 	}
 
 	// walk through the directories provided
@@ -176,11 +177,13 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 		}
 
 		// skip directories and non-zip files
-		if d.IsDir() || !cmnt.ExtValid(d.Name()) {
+		if d.IsDir() {
+			if c.NoWalk && path != root {
+				return filepath.SkipDir
+			}
 			return nil
 		}
-		// if flag is set, skip sub-directories
-		if c.NoWalk && filepath.Dir(path) != filepath.Dir(root) {
+		if !cmnt.ExtValid(d.Name()) {
 			return nil
 		}
 		// if flag is set, skip non-regular files such as symlinks
@@ -253,7 +256,7 @@ func walkErrs(root string, err error) error {
 	}
 	if err != nil {
 		const format = "walk directory: %s, %w %T"
-		return fmt.Errorf(format, root, err, err.Error())
+		return fmt.Errorf(format, root, err, err)
 	}
 
 	return nil
@@ -307,8 +310,9 @@ func (c *Config) Separator(name string) string {
 	const fileID = 45
 	const pointer = " \u2500\u2500 "
 	if dir, err := os.UserHomeDir(); err == nil {
-		if len(name) > len(dir) && name[0:len(dir)] == dir {
-			name = strings.Replace(name, dir, "~", 1)
+		prefix := dir + string(os.PathSeparator)
+		if rest, ok := strings.CutPrefix(name, prefix); ok {
+			name = "~" + string(os.PathSeparator) + rest
 		}
 	}
 
@@ -414,8 +418,10 @@ func (c *Config) save(dat save) bool {
 	dst, err := os.Create(dat.name)
 	if err != nil {
 		c.Error(fmt.Errorf("%s: %w", dat.name, err))
+		return false
 	}
-	defer dst.Close()
+	// Defer Chtimes before Close so the file is closed first;
+	// on Windows, closing an open handle can fail Chtimes or overwrite the mtime.
 	if !dat.mod.IsZero() {
 		defer func() {
 			if err := os.Chtimes(dat.name, time.Now(), dat.mod); err != nil {
@@ -423,22 +429,16 @@ func (c *Config) save(dat save) bool {
 			}
 		}()
 	}
+	defer dst.Close()
 	if dat.cmmt[len(dat.cmmt)-1:] != "\n" {
 		dat.cmmt += "\n"
 	}
 
 	const size = 4 * 1024
 	buf := make([]byte, size)
-	written, err := io.CopyBuffer(dst, strings.NewReader(dat.cmmt), buf)
-	if err != nil {
+	if _, err := io.CopyBuffer(dst, strings.NewReader(dat.cmmt), buf); err != nil {
 		c.Error(fmt.Errorf("%s: %w", dat.name, err))
 		return false
-	}
-
-	if written == 0 {
-		if err1 := os.Remove(dat.name); err1 != nil {
-			c.Error(fmt.Errorf("%s: %w", dat.name, err1))
-		}
 	}
 
 	return true
@@ -457,7 +457,7 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string) {
 	if c.Export {
 		dat.name = cmnt.ExportName(path)
 		if c.save(dat) {
-			_ = c.WriteLog("SAVED: " + dat.name + humanize.Bytes(uint64(len(cmmt))))
+			_ = c.WriteLog("SAVED: " + dat.name + " " + humanize.Bytes(uint64(len(cmmt))))
 			c.saved++
 		}
 	}

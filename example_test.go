@@ -1,4 +1,3 @@
-//nolint:exhaustruct_v5,testableexamples
 package main_test
 
 // © Ben Garrett https://github.com/bengarrett/zipcmt

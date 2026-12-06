@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/bengarrett/zipcmt.svg)](https://pkg.go.dev/github.com/bengarrett/zipcmt)
 
-Zipcmt is the super-fast batch, zip file comment viewer, and extractor.
+Zipcmt is a super-fast batch zip file comment viewer and extractor.
 
 - Using a modern PC with the zip files stored on a solid-state drive, zipcmt handles many thousands of archives per second.
 - Comments convert to Unicode text for easy viewing, editing, or web hosting.<br>
@@ -13,41 +13,19 @@ Zipcmt is the super-fast batch, zip file comment viewer, and extractor.
 
 ## Downloads
 
-Numerous [downloads are available](https://github.com/bengarrett/zipcmt/releases/latest/) for most systems. Zipcmt uses standalone portable binaries and no installation is required.
+Zipcmt is a portable app for most platforms with no installation requirement.
 
-### Portable Binaries • [Windows](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_windows.zip) • [macOS](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_apple_silicon.gz) • [Linux](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_linux.gz) •
+### [Download the latest release](https://github.com/bengarrett/zipcmt/releases/latest/)
 
-Before use, macOS users will need to delete the 'quarantine' extended attribute that is applied to all
-program downloads that are not notarized for a fee by Apple.
+Or grab the latest release for • [Windows](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_windows.zip) • [macOS](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_apple_silicon.gz) • [Linux](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt_linux.gz) •
 
-```
-$ xattr -d com.apple.quarantine zipcmt
-```
-
-There is also a [legacy edition that works](https://github.com/bengarrett/zipcmt/releases/download/v1.3.10/zipcmt_Windows_Intel.zip) on Windows 7 and 8.
-
-### Homebrew
-
-macOS and Linux users can install via Homebrew:
-
-```bash
-brew tap bengarrett/zipcmt https://github.com/bengarrett/zipcmt
-brew install bengarrett/zipcmt/zipcmt
-```
-
-Update to the latest version with:
-
-```bash
-brew upgrade bengarrett/zipcmt/zipcmt
-```
-
-### Linux Packages • [Debian DEB](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt.deb) • [Fedora RPM](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt.rpm) • [Arch ZST](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt.pkg.tar.zst) • [Alpine APK](https://github.com/bengarrett/zipcmt/releases/latest/download/zipcmt.apk) •
+There is also a [legacy edition](https://github.com/bengarrett/zipcmt/releases/download/v1.3.10/zipcmt_Windows_Intel.zip) for use on Windows 7 and 8.
 
 ## Windows Performance
 
-The out of the box, performance on Windows is poor due to the default Defender Antivirus real-time protection.
-For a scan of 10000 zip files **should take one or two seconds**, but with the real-time protection active it **will take minutes**!
-To fix this either,
+The out of the box performance on Windows is poor due to the default Defender Antivirus real-time protection.
+A scan of 10,000 zip files **should take one or two seconds**, but with the real-time protection active it **will take minutes**!
+To fix this, either:
 
 - Temporarily disable **Virus & threat protection, Real-time protection** in Windows Security
 - [Create **Windows Security Exclusions**](https://support.microsoft.com/en-us/windows/add-an-exclusion-to-windows-security-811816c0-4dfd-af4a-47e4-c301afe13b26) for the folders to be scanned before running zipcmt
@@ -94,11 +72,11 @@ $ cat ~/test-with-comment-zipcomment.txt
 Windows PowerShell
 
 ```powershell
-$ zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\test\
+PS> zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\test\
 
 # Scanned 4 zip archives and found 1 unique comment
 
-$ type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
+PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 
 #   This is an example test comment for zipcmt.
 ```

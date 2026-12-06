@@ -78,7 +78,8 @@ func main() {
 		help(os.Stderr, true)
 	}
 	flag.Parse()
-	flags(ver, aliasV, aliasQ)
+	quiet := configs.Quiet || *aliasQ
+	flags(*ver || *aliasV, quiet)
 
 	// parse aliases
 	if *aliasF {
@@ -120,10 +121,10 @@ func main() {
 	}
 }
 
-func flags(ver, aliasV, quiet *bool) {
+func flags(showVer, quiet bool) {
 	// convenience for when a help or version flag is passed as an argument
 	for _, arg := range flag.Args() {
-		showLogo := !*quiet
+		showLogo := !quiet
 		switch strings.ToLower(arg) {
 		case "-h", "-help", "--help":
 			help(os.Stderr, showLogo)
@@ -135,7 +136,7 @@ func flags(ver, aliasV, quiet *bool) {
 	}
 
 	// print version information
-	if *ver || *aliasV {
+	if showVer {
 		info(os.Stdout, quiet)
 		os.Exit(0)
 	}
@@ -149,7 +150,8 @@ func flags(ver, aliasV, quiet *bool) {
 		}
 		fmt.Fprintln(w, color.Warn.Sprint(s)+"\n")
 		help(w, false)
-		os.Exit(0)
+		const cliErr = 2
+		os.Exit(cliErr)
 	}
 }
 
@@ -164,10 +166,10 @@ func helpPosix(w io.Writer) {
 	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -save=/comments ~%sDownloads\t", ps))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# Save comments from downloads"))
-	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -quiet -raw /archive\t\t"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet -raw /archive\t\t"))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# Fast scan, original encoding"))
-	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -a -norecursive ./project\t"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -a -norecursive ./project\t"))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# Show all comments (no subdirs)"))
 	fmt.Fprint(w, color.Info.Sprintf("    zipcmt -quiet %s | grep pattern\t", ps))
@@ -183,7 +185,7 @@ func helpWin(w io.Writer) {
 	fmt.Fprint(w, color.Info.Sprint("    zipcmt .\t\t\t"))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# scan the current directory and subdirectories for unique comments"))
-	if hd, err := os.UserHomeDir(); err == nil {
+	if hd, err := os.UserHomeDir(); err == nil { //nolint:noinlineerr
 		fmt.Fprintln(w, color.Info.Sprintf("    zipcmt -save=C:\\work %s%sDownloads\t\t", hd, ps))
 		fmt.Fprintln(w, color.Note.Sprint("\t\t\t\t# scan the files and directories in Downloads"+
 			" and save the unique comments to 'C:\\work'"))
@@ -198,8 +200,6 @@ func helpWin(w io.Writer) {
 
 // Help, usage and examples.
 func help(w io.Writer, logo bool) {
-	var f *flag.Flag
-
 	if logo {
 		fmt.Fprintln(w, brand)
 		fmt.Fprint(w, " Zip Comment is the super-fast, batch zip file-comment viewer and extractor.\n"+
@@ -214,7 +214,7 @@ func help(w io.Writer, logo bool) {
 	}
 
 	fmt.Fprintln(w, "\nTips:")
-	optimial(w)
+	optimal(w)
 	fmt.Fprintf(w, "     • Texts are saved as modern UTF-8.\n       If they look broken, use -raw for the originals.\n")
 	fmt.Fprintf(w, "     • Use -quiet for large directories to reduce output\n")
 	fmt.Fprintf(w, "     • -norecursive is much faster for flat directories\n")
@@ -224,24 +224,25 @@ func help(w io.Writer, logo bool) {
 
 	const padding = 4
 	tw := tabwriter.NewWriter(w, 0, 0, padding, ' ', 0)
+	// -log is intentionally omitted from help as a hidden dev flag.
 	names := []string{
 		"save", "overwrite", "noprint", "norecursive", "regular", "all", "now", "raw", "export", "quiet", "version",
 	}
 
 	for name := range slices.Values(names) {
-		f = flag.Lookup(name)
-		if f == nil {
-			fmt.Fprintf(os.Stderr, "flag lookup failure %q: %s", name, flag.ErrHelp)
+		if flag.Lookup(name) == nil {
+			fmt.Fprintf(os.Stderr, "flag lookup failure %q: %s\n", name, flag.ErrHelp)
+
 			continue
 		}
-		helper(tw, f, name)
+		helper(tw, name)
 	}
 
 	tw.Flush()
 }
 
-func helper(tw *tabwriter.Writer, f *flag.Flag, name string) {
-	if tw == nil || f == nil {
+func helper(tw *tabwriter.Writer, name string) {
+	if tw == nil {
 		return
 	}
 
@@ -272,19 +273,19 @@ func helper(tw *tabwriter.Writer, f *flag.Flag, name string) {
 	}
 }
 
-func optimial(w io.Writer) {
+func optimal(w io.Writer) {
 	if runtime.GOOS != winOS || w == nil {
 		return
 	}
 
 	fmt.Fprintf(w, "     • Windows 'Real-time protection' dramatically reduces performance.\n")
-	fmt.Fprintln(w, "       For large scans you may wish to temporary disable it.")
+	fmt.Fprintln(w, "       For large scans you may wish to temporarily disable it.")
 }
 
 // Info prints out the program information and version.
-func info(w io.Writer, quiet *bool) {
+func info(w io.Writer, quiet bool) {
 	const copyright = "\u00A9"
-	if !*quiet {
+	if !quiet {
 		fmt.Fprintln(w, brand)
 	}
 	fmt.Fprintf(w, "zipcmt v%s\n%s 2021-26 Ben Garrett, logo by sensenstahl\n",
@@ -294,6 +295,7 @@ func info(w io.Writer, quiet *bool) {
 	exe, err := cmnt.Self()
 	if err != nil {
 		fmt.Fprintf(w, "path: %s\n", err)
+
 		return
 	}
 	fmt.Fprintf(w, "path: %s\n", exe)

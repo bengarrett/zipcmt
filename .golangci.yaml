@@ -2,8 +2,7 @@ version: '2'
 linters:
   default: all
   disable:
-    - nlreturn
-    - noinlineerr
+    - varnamelen
     - wsl_v5
     # retired
     - exhaustruct
@@ -12,8 +11,6 @@ linters:
   settings:
     cyclop:
       max-complexity: 15
-    varnamelen:
-      min-name-length: 1
     depguard:
       rules:
         main:
@@ -36,24 +33,22 @@ linters:
       - std-error-handling
     rules:
       - linters:
-          - exhaustruct
           - goconst
           - gochecknoinits
         path: _test\.go
       - linters:
           - funlen
           - gochecknoglobals
-        path: main.go
+        path: ^main\.go$
     paths:
       - third_party$
       - builtin$
       - examples$
+      - ^example_.*\.go$
 formatters:
   enable:
     - gci
-    - gofmt
     - gofumpt
-    - goimports
   exclusions:
     generated: lax
     paths:

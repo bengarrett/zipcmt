@@ -4,6 +4,7 @@
 package app_test
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -237,5 +238,55 @@ func TestConfig_Status(t *testing.T) {
 				t.Errorf("Config.Status() = \ngot:  %v,\nwant: %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestNoWalk(t *testing.T) {
+	t.Parallel()
+
+	c := &app.Config{
+		NoWalk: true,
+		Quiet:  true,
+	}
+	c.SetTest()
+	if err := c.WalkDir(testdata); err != nil {
+		t.Fatalf("WalkDir() error = %v", err)
+	}
+	if c.Zips != 2 {
+		t.Errorf("WalkDir() Zips = %d, want 2", c.Zips)
+	}
+	if c.Cmmts != 1 {
+		t.Errorf("WalkDir() Cmmts = %d, want 1", c.Cmmts)
+	}
+}
+
+func TestWalkDirsBadSave(t *testing.T) {
+	t.Parallel()
+
+	c := &app.Config{
+		Dirs:     []string{testdata},
+		SaveName: "/no/such/directory",
+		Quiet:    true,
+	}
+	c.SetTest()
+	c.WalkDirs()
+	if c.Zips != 0 {
+		t.Errorf("WalkDirs() Zips = %d, want 0", c.Zips)
+	}
+}
+
+func TestSeparatorHomePrefix(t *testing.T) {
+	t.Parallel()
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("cannot determine home dir:", err)
+	}
+
+	c := &app.Config{Print: true}
+	sibling := home + "jamin" + string(os.PathSeparator) + "file.zip"
+	got := c.Separator(sibling)
+	if strings.Contains(got, "~jamin") {
+		t.Errorf("Separator(%q) corrupted sibling path: %q", sibling, got)
 	}
 }

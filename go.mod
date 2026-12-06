@@ -1,6 +1,6 @@
 module github.com/bengarrett/zipcmt
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/bengarrett/retrotxtgo v1.2.5
@@ -15,7 +15,7 @@ require (
 	github.com/klauspost/compress v1.20.0 // indirect
 	github.com/mitchellh/go-homedir v1.1.0 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
-	go.uber.org/nilaway v0.0.0-20261121035759-acfaaab8a67f // indirect
+	go.uber.org/nilaway v0.0.0-20261202182446-ebc0be1f5d12 // indirect
 	golang.org/x/exp/typeparams v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
