@@ -10,8 +10,19 @@ import (
 	"github.com/bengarrett/zipcmt/app"
 )
 
+var (
+	version = "0.0.0"
+	commit  = "unset"
+	date    = "unset"
+)
+
 func main() {
 	js.Global().Set("zipcmtRead", js.FuncOf(readArchive))
+	js.Global().Set("zipcmtVersion", map[string]any{
+		"version": version,
+		"commit":  commit,
+		"date":    date,
+	})
 	select {}
 }
 

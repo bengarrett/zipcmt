@@ -49,8 +49,8 @@ jobs:
             -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${SHORT_SHA} -X main.date=${BUILD_DATE}" \
             -o _site/zipcmt.wasm ./cmd/wasm
           # Append the short commit SHA to deployed asset URLs in _site/ for cache-busting,
-          # leaving the source files in web/ untouched.
-          sed -i "s|style.css|style.css?v=${SHORT_SHA}|g; s|wasm_exec.js|wasm_exec.js?v=${SHORT_SHA}|g; s|app.js|app.js?v=${SHORT_SHA}|g" _site/index.html
+          # and stamp the build version comment, leaving the source files in web/ untouched.
+          sed -i "s|<!-- Build: dev -->|<!-- Build: v${VERSION} (${SHORT_SHA}, ${BUILD_DATE}) -->|g; s|style.css|style.css?v=${SHORT_SHA}|g; s|wasm_exec.js|wasm_exec.js?v=${SHORT_SHA}|g; s|app.js|app.js?v=${SHORT_SHA}|g" _site/index.html
           sed -i "s|zipcmt.wasm|zipcmt.wasm?v=${SHORT_SHA}|g" _site/app.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

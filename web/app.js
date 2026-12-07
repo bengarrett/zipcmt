@@ -28,6 +28,32 @@ const defaultLogo = `     ______________________________________________________
 let lastFiles = [];
 let results = [];
 let selected = -1;
+let spinTimer = null;
+let spinText = '';
+const spinFrames = ['|', '/', '-', '\\'];
+
+function startSpinner(text) {
+  spinText = text;
+  let frame = 0;
+  statusEl.textContent = `${spinFrames[0]} ${spinText}`;
+  if (spinTimer) clearInterval(spinTimer);
+  spinTimer = setInterval(() => {
+    frame = (frame + 1) % spinFrames.length;
+    statusEl.textContent = `${spinFrames[frame]} ${spinText}`;
+  }, 100);
+}
+
+function updateSpinner(text) {
+  spinText = text;
+}
+
+function stopSpinner(finalText) {
+  if (spinTimer) {
+    clearInterval(spinTimer);
+    spinTimer = null;
+  }
+  statusEl.textContent = finalText;
+}
 
 // Load and start the Go WebAssembly module.
 const go = new Go();
@@ -82,15 +108,30 @@ async function scanFiles(files) {
   results = [];
   selected = -1;
   let scanned = 0;
+  const total = lastFiles.length;
+  startSpinner(`Scanning 0 / ${total.toLocaleString()} files...`);
+  await new Promise((r) => setTimeout(r, 0));
 
+  let checked = 0;
   for (const file of files) {
+    checked++;
     const path = file.webkitRelativePath || file.name;
     const ext = fileExt(path);
-    if (!exts.has(ext)) continue;
+    if (!exts.has(ext)) {
+      if (checked % 100 === 0) {
+        updateSpinner(
+          `Scanning ${checked.toLocaleString()} / ${total.toLocaleString()} (${results.length} found)...`
+        );
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      continue;
+    }
 
     scanned++;
-    if (scanned % 25 === 0) {
-      statusEl.textContent = `Scanned ${scanned} archives...`;
+    if (scanned % 10 === 0) {
+      updateSpinner(
+        `Scanned ${scanned.toLocaleString()} archives (${results.length} found)...`
+      );
       await new Promise((r) => setTimeout(r, 0));
     }
 
@@ -115,7 +156,9 @@ async function scanFiles(files) {
 
   const ms = Math.round(performance.now() - t0);
   const label = showDupes ? 'comments' : 'unique comments';
-  statusEl.textContent = `Scanned ${scanned} archives, found ${results.length} ${label} (${ms} ms)`;
+  stopSpinner(
+    `Scanned ${scanned.toLocaleString()} archives, found ${results.length.toLocaleString()} ${label} (${ms.toLocaleString()} ms)`
+  );
   renderList();
   if (results.length > 0) selectItem(0);
   else clearPreview();
@@ -416,6 +459,7 @@ dropZone.addEventListener('dragleave', () =>
 dropZone.addEventListener('drop', async (e) => {
   e.preventDefault();
   dropZone.classList.remove('dragover');
+  startSpinner('Reading dropped folder...');
   const files = [];
   for (const item of e.dataTransfer.items) {
     const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
@@ -423,6 +467,7 @@ dropZone.addEventListener('drop', async (e) => {
     else if (item.kind === 'file') files.push(item.getAsFile());
   }
   if (files.length) scanFiles(files);
+  else stopSpinner('Ready');
 });
 
 copyBtn.addEventListener('click', () => {
