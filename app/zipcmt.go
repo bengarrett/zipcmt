@@ -34,6 +34,7 @@ type Config struct {
 
 	Dirs      []string // Dirs are the directory paths to walk.
 	SaveName  string   // SaveName is an optional directory path to save any found comments as uniquely named text files.
+	Scan      string   // Scan limits scanning to specific comma-separated archive types (zip, lha, zoo).
 	Dupes     bool     // Dupes shows all comments, including duplicates found in multiple zips.
 	Export    bool     // Export the comments as text files stored alongside the source zip files.
 	Log       bool     // Log creates a logfile for debugging.
@@ -51,13 +52,14 @@ type Config struct {
 }
 
 type internal struct {
-	test    bool
-	log     string
-	names   uint
-	saved   int
-	exports cmnt.Export
-	hashes  hash
-	timer   time.Time
+	test     bool
+	log      string
+	names    uint
+	saved    int
+	exports  cmnt.Export
+	hashes   hash
+	scanExts map[string]bool
+	timer    time.Time
 }
 
 // SetLog sets the full path to a new log file with a name based on the current date and time.
@@ -104,6 +106,7 @@ var (
 	ErrPath     = errors.New("directory path cannot be found or points to a file")
 	ErrPerm     = errors.New("directory access is blocked due to its permissions")
 	ErrRead     = errors.New("skip named zip file due to read error")
+	ErrScan     = errors.New("unsupported archive type")
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
@@ -254,7 +257,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 
 			return nil
 		}
-		if !cmnt.ExtValid(d.Name()) {
+		if !c.validExt(d.Name()) {
 			return nil
 		}
 		// if flag is set, skip non-regular files such as symlinks
@@ -334,8 +337,14 @@ func walkErrs(root string, err error) error {
 	return nil
 }
 
-// Clean the syntax and check the usability of the SaveName directory path.
+// Clean the syntax and check the usability of the SaveName directory path and Scan filter.
 func (c *Config) Clean() error {
+	exts, err := parseScan(c.Scan)
+	if err != nil {
+		return err
+	}
+	c.scanExts = exts
+
 	const format = "%s: export %w"
 	name := c.SaveName
 	if name == "" {
@@ -450,6 +459,49 @@ func (c *Config) init() {
 	if c.hashes == nil {
 		c.hashes = make(hash)
 	}
+	if c.scanExts == nil && c.Scan != "" {
+		if exts, err := parseScan(c.Scan); err == nil {
+			c.scanExts = exts
+		}
+	}
+}
+
+func (c *Config) validExt(name string) bool {
+	if c.scanExts == nil {
+		return cmnt.ExtValid(name)
+	}
+
+	return c.scanExts[filepath.Ext(strings.ToLower(name))]
+}
+
+func parseScan(s string) (map[string]bool, error) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" || strings.EqualFold(trimmed, "all") {
+		return nil, nil
+	}
+
+	exts := make(map[string]bool)
+	for part := range strings.SplitSeq(trimmed, ",") {
+		key := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(part)), ".")
+		switch key {
+		case "":
+			continue
+		case "zip":
+			exts[".zip"] = true
+		case "lha", "lzh":
+			exts[".lha"] = true
+			exts[".lzh"] = true
+		case "zoo":
+			exts[".zoo"] = true
+		default:
+			return nil, fmt.Errorf("%w: %s", ErrScan, part)
+		}
+	}
+	if len(exts) == 0 {
+		return nil, nil
+	}
+
+	return exts, nil
 }
 
 // lastMod preserves the zip file's last modification date.

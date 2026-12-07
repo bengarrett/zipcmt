@@ -64,6 +64,8 @@ func main() {
 		"use the original comment text encoding (CP437, ISO-8859"+ellipsis+") instead of Unicode")
 	flag.StringVar(&configs.SaveName, "save", "",
 		"save the comments to this directory as unique named text files")
+	flag.StringVar(&configs.Scan, "scan", "",
+		"limit scan to specific archive types (zip, lha, zoo)")
 	ver := flag.Bool("version", false,
 		"version and information for this program")
 
@@ -184,6 +186,9 @@ func helpPosix(w io.Writer) {
 	fmt.Fprint(w, color.Info.Sprint("    zipcmt -a -norecursive ./project\t"))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# scan project but no subdirs, and show dupe finds"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -scan=lha,zoo ./archives\t"))
+	fmt.Fprintln(w,
+		color.Note.Sprint("# scan only LHA/LZH and ZOO archives"))
 }
 
 func helpWin(w io.Writer) {
@@ -205,6 +210,9 @@ func helpWin(w io.Writer) {
 	fmt.Fprint(w, color.Info.Sprint("    zipcmt -quiet C: D: | more\t\t"))
 	fmt.Fprintln(w,
 		color.Note.Sprint("# scan drives 'C', 'D', view finds in a page reader"))
+	fmt.Fprint(w, color.Info.Sprint("    zipcmt -scan=lha,zoo D:\t\t"))
+	fmt.Fprintln(w,
+		color.Note.Sprint("# scan only LHA/LZH and ZOO archives on the 'D' drive"))
 }
 
 // Help, usage and examples.
@@ -215,7 +223,7 @@ func help(w io.Writer, logo bool) {
 func helpForOS(w io.Writer, logo bool, goos string) {
 	if logo {
 		fmt.Fprintln(w, brand)
-		fmt.Fprint(w, " Zip Comment is the super-fast, batch zip and LHA/LZH file-comment viewer and extractor.\n"+
+		fmt.Fprint(w, " Zip Comment is the super-fast, batch archive comment viewer and extractor.\n"+
 			" Using a modern PC, zipcmt handles many thousands of archives per second.\n\n")
 	}
 
@@ -246,7 +254,7 @@ func helpForOS(w io.Writer, logo bool, goos string) {
 		names []string
 	}{
 		{"Output:", []string{"quiet", "noprint", "all", "raw"}},
-		{"Scanning:", []string{"norecursive", "regular"}},
+		{"Scanning:", []string{"scan", "norecursive", "regular"}},
 		{"Saving:", []string{"save", "overwrite", "now", "export"}},
 		{"Other:", []string{"version"}},
 	}
@@ -281,6 +289,8 @@ func helper(tw *tabwriter.Writer, name string) {
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "o", "overwrite", "overwrite existing files")
 	case "noprint":
 		fmt.Fprintf(tw, "    -p, -%v\t%v\n", "noprint", "suppress comment output, faster for large scans")
+	case "scan":
+		fmt.Fprintf(tw, "    -%v=TYPES\t%v\n", "scan", "limit scan to archive types (zip, lha, zoo)")
 	case "norecursive":
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "r", "norecursive", "no subdirectory traversal")
 	case "regular":

@@ -77,6 +77,9 @@ func TestCLI(t *testing.T) { //nolint:funlen
 		{"raw", []string{"-raw", "testdata"}, 0, []string{"example test comment"}, nil},
 		{"lha", []string{"testdata/lha"}, 0, []string{"Scanned 2 zip archives", "ジップコメント"}, nil},
 		{"zoo", []string{"testdata/zoo"}, 0, []string{"Scanned 2 zip archives", "defacto2.net"}, nil},
+		{"scan zoo", []string{"-scan=zoo", "testdata"}, 0, []string{"Scanned 2 zip archives", "defacto2.net"}, nil},
+		{"scan lha,zoo", []string{"-scan=lha,zoo", "testdata"}, 0, []string{"Scanned 4 zip archives"}, nil},
+		{"scan bad", []string{"-scan=rar", "testdata"}, 0, []string{"unsupported archive type", "Scanned 0 zip archives"}, nil},
 		{
 			"bad save",
 			[]string{"-save=/no/such/directory", "testdata"},

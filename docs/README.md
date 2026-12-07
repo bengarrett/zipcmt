@@ -2,13 +2,14 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/bengarrett/zipcmt.svg)](https://pkg.go.dev/github.com/bengarrett/zipcmt)
 
-Zipcmt is a super-fast batch zip and LHA/LZH file comment viewer and extractor.
+Zipcmt is a super-fast batch archive comment viewer and extractor.
 
-- Using a modern PC with the zip files stored on a solid-state drive, zipcmt handles many thousands of archives per second.
-- Comments convert to Unicode text for easy viewing, editing, or web hosting.<br>
-  <small>* comments can also be left as-is in their original CP437 or ISO-8859 text encoding.</small>
+- Support for ZIP, LHA/LZH, and ZOO archives.
+- Using a modern PC with archives stored on a solid-state drive, zipcmt handles many thousands of archives per second.
+- Comments convert to Unicode text for easy viewing, editing, or web hosting.
+- Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
 - Rarely see duplicate comments to avoid those annoying lists of identical site adverts.
-- Transfer the source zip file's last modification date over to any saved comments.
+- Transfer the source archive file last modification dates over to the saved comments.
 - Tailored to both Windows and POSIX terminal platforms.
 
 ## Downloads
