@@ -1,0 +1,140 @@
+package rar_test
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"math"
+	"testing"
+
+	"github.com/bengarrett/zipcmt/internal/rar"
+)
+
+const (
+	r14HdrBase   = 7
+	r14FlagCmt   = 0x02
+	r4BaseLen    = 7
+	r4SubMin     = 25
+	r4SubMethod  = 18
+	r4SubNameLen = 19
+	r4SubNameOff = 25
+	r4TypeSub    = 0x7A
+	r4FlagData   = 0x8000
+	r4MethodStor = 0x30
+	r5CRCLen     = 4
+	r5TypeServ   = 3
+	r5FlagData   = 0x02
+)
+
+func toUint16(t *testing.T, v int) uint16 {
+	t.Helper()
+	if v < 0 || v > math.MaxUint16 {
+		t.Fatalf("value out of uint16 range: %d", v)
+		return 0
+	}
+	return uint16(v)
+}
+
+func toUint32(t *testing.T, v int) uint32 {
+	t.Helper()
+	if v < 0 || v > math.MaxUint32 {
+		t.Fatalf("value out of uint32 range: %d", v)
+		return 0
+	}
+	return uint32(v)
+}
+
+func buildRAR14(t *testing.T, comment string) []byte {
+	t.Helper()
+
+	hdrSize := r14HdrBase + len(comment)
+	out := make([]byte, 0, hdrSize)
+	out = append(out, 0x52, 0x45, 0x7E, 0x5E)
+	var sizeBuf [2]byte
+	binary.LittleEndian.PutUint16(sizeBuf[:], toUint16(t, hdrSize))
+	out = append(out, sizeBuf[:]...)
+	if comment != "" {
+		out = append(out, r14FlagCmt)
+		out = append(out, comment...)
+	} else {
+		out = append(out, 0x00)
+	}
+	return out
+}
+
+func buildRAR4Sub(t *testing.T, comment string, method byte) []byte {
+	t.Helper()
+
+	name := "CMT"
+	extra := make([]byte, r4SubMin+len(name))
+	binary.LittleEndian.PutUint32(extra[0:4], toUint32(t, len(comment)))
+	extra[r4SubMethod] = method
+	binary.LittleEndian.PutUint16(extra[r4SubNameLen:r4SubNameLen+2], toUint16(t, len(name)))
+	copy(extra[r4SubNameOff:], name)
+
+	var base [r4BaseLen]byte
+	base[2] = r4TypeSub
+	binary.LittleEndian.PutUint16(base[3:5], r4FlagData)
+	binary.LittleEndian.PutUint16(base[5:7], toUint16(t, r4BaseLen+len(extra)))
+
+	sig := []byte{0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00}
+	out := make([]byte, 0, len(sig)+len(base)+len(extra)+len(comment))
+	out = append(out, sig...)
+	out = append(out, base[:]...)
+	out = append(out, extra...)
+	out = append(out, comment...)
+	return out
+}
+
+func buildRAR5(t *testing.T, comment string) []byte {
+	t.Helper()
+
+	// Build service header body: type=3, flags=0x02 (data), dataSize,
+	// fileFlags=0, unpSize, attrs=0, compInfo=0 (stored), hostOS=0, nameLen=3, "CMT".
+	var body []byte
+	body = append(body, r5TypeServ, r5FlagData)
+	body = append(body, byte(len(comment)))
+	body = append(body, 0, byte(len(comment)), 0, 0, 0, 3)
+	body = append(body, "CMT"...)
+
+	sig := []byte{0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00}
+	out := make([]byte, 0, len(sig)+r5CRCLen+1+len(body)+len(comment))
+	out = append(out, sig...)
+	out = append(out, 0, 0, 0, 0) // CRC placeholder
+	out = append(out, byte(len(body)))
+	out = append(out, body...)
+	out = append(out, comment...)
+	return out
+}
+
+func TestRead(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		data    []byte
+		want    string
+		wantErr error
+	}{
+		{"rar14 comment", buildRAR14(t, "hello rar14"), "hello rar14", nil},
+		{"rar14 none", buildRAR14(t, ""), "", nil},
+		{"rar4 stored", buildRAR4Sub(t, "hello rar4", r4MethodStor), "hello rar4", nil},
+		{"rar4 compressed skipped", buildRAR4Sub(t, "compressed", 0x33), "", nil},
+		{"rar5 comment", buildRAR5(t, "hello rar5"), "hello rar5", nil},
+		{"invalid", []byte("not a rar archive"), "", rar.ErrInvalid},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := rar.Read(bytes.NewReader(tt.data))
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Read() error = %v, want %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("Read() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

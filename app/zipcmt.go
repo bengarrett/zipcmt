@@ -22,6 +22,7 @@ import (
 	"github.com/bengarrett/zipcmt/internal/arj"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
 	"github.com/bengarrett/zipcmt/internal/lha"
+	"github.com/bengarrett/zipcmt/internal/rar"
 	"github.com/bengarrett/zipcmt/internal/zoo"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/gookit/color"
@@ -111,7 +112,7 @@ var (
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named archive (.zip, .arj, .lha, .lzh, .zoo) and return its comment.
+// Read the named archive (.zip, .arj, .lha, .lzh, .rar, .zoo) and return its comment.
 // The Raw config will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 func Read(name string, raw bool) (string, error) {
@@ -141,6 +142,10 @@ func Read(name string, raw bool) (string, error) {
 		cmmt = string(sauce.Trim(p))
 	}
 
+	if hasHighBytes(cmmt) && utf8.ValidString(cmmt) {
+		return cmmt, nil
+	}
+
 	if decoded := tryShiftJIS([]byte(cmmt)); decoded != "" {
 		return decoded, nil
 	}
@@ -167,6 +172,12 @@ func readRaw(name string) (string, error) {
 			return "", fmt.Errorf("read lha: %w", err)
 		}
 		return cmmt, nil
+	case ".rar":
+		cmmt, err := rar.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read rar: %w", err)
+		}
+		return cmmt, nil
 	case ".zoo":
 		cmmt, err := zoo.ReadFile(name)
 		if err != nil {
@@ -182,6 +193,16 @@ func readRaw(name string) (string, error) {
 
 		return r.Comment, nil
 	}
+}
+
+func hasHighBytes(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return true
+		}
+	}
+
+	return false
 }
 
 // tryShiftJIS decodes b as Shift-JIS if it is valid Shift-JIS containing
@@ -501,6 +522,8 @@ func parseScan(s string) (map[string]bool, error) {
 		case "lha", "lzh":
 			exts[".lha"] = true
 			exts[".lzh"] = true
+		case "rar":
+			exts[".rar"] = true
 		case "zoo":
 			exts[".zoo"] = true
 		default:
