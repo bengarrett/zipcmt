@@ -187,7 +187,6 @@ func helpPosix(w io.Writer) {
 }
 
 func helpWin(w io.Writer) {
-	const ps = string(os.PathSeparator)
 	fmt.Fprintln(w, "    zipcmt [options] <directories or drive letters>")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Examples:")

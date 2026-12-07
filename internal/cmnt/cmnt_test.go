@@ -94,6 +94,7 @@ func TestSelf(t *testing.T) {
 			_, err := cmnt.Self()
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Self() error = %v, wantErr %v", err, tt.wantErr)
+
 				return
 			}
 		})

@@ -33,7 +33,7 @@ type Config struct {
 	Export    bool     // Export the comments as text files stored alongside the source zip files.
 	Log       bool     // Log creates a logfile for debugging.
 	Overwrite bool     // Overwrite any previously exported comment text files.
-	// Now ignores the zip files last modification date,
+	// Now ignores the zip file's last modification date,
 	// which is otherwise applied to the comment text file.
 	Now     bool
 	NoWalk  bool // NoWalk ignores all subdirectories while scanning for zip archives.
@@ -42,7 +42,7 @@ type Config struct {
 	Print   bool // Print found comments to stdout.
 	Quiet   bool // Quiet suppresses the scan activity feedback to stdout.
 	Zips    int  // Zips is the number of zip files scanned.
-	Cmmts   int  // Cmmts are the number of zip comments found.
+	Cmmts   int  // Cmmts is the number of zip comments found.
 }
 
 type internal struct {
@@ -148,7 +148,8 @@ func (c *Config) WalkDirs() {
 	c.init()
 
 	// sanitize the export directory
-	if err := c.Clean(); err != nil {
+	err := c.Clean()
+	if err != nil {
 		c.Error(err)
 		return
 	}
@@ -173,6 +174,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 					return nil
 				}
 			}
+
 			return err
 		}
 
@@ -181,6 +183,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 			if c.NoWalk && path != root {
 				return filepath.SkipDir
 			}
+
 			return nil
 		}
 		if !cmnt.ExtValid(d.Name()) {
@@ -226,7 +229,8 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 		return err
 	})
 
-	if errs := walkErrs(root, err); errs != nil {
+	errs := walkErrs(root, err)
+	if errs != nil {
 		color.Error.Tips(fmt.Sprint(errs))
 	}
 	if err != nil {
@@ -309,7 +313,8 @@ func (c *Config) Separator(name string) string {
 
 	const fileID = 45
 	const pointer = " \u2500\u2500 "
-	if dir, err := os.UserHomeDir(); err == nil {
+	dir, err := os.UserHomeDir()
+	if err == nil {
 		prefix := dir + string(os.PathSeparator)
 		if rest, ok := strings.CutPrefix(name, prefix); ok {
 			name = "~" + string(os.PathSeparator) + rest
@@ -379,7 +384,7 @@ func (c *Config) init() {
 	}
 }
 
-// lastMod preserves the zip files last modification date.
+// lastMod preserves the zip file's last modification date.
 func (c *Config) lastMod(file fs.DirEntry) time.Time {
 	zero := time.Date(0o001, 1, 1, 0o0, 0o0, 0o0, 0o0, time.UTC)
 	if c.Now {
@@ -404,7 +409,8 @@ func (c *Config) save(dat save) bool {
 	}
 
 	if !dat.ow {
-		if file, err := os.Stat(dat.name); err == nil {
+		file, err := os.Stat(dat.name)
+		if err == nil {
 			s := max(file.Size(), 0)
 			size := humanize.Bytes(uint64(s))
 			const format = "export skipped, file already exists: %s (%s)"
@@ -424,7 +430,8 @@ func (c *Config) save(dat save) bool {
 	// on Windows, closing an open handle can fail Chtimes or overwrite the mtime.
 	if !dat.mod.IsZero() {
 		defer func() {
-			if err := os.Chtimes(dat.name, time.Now(), dat.mod); err != nil {
+			err := os.Chtimes(dat.name, time.Now(), dat.mod)
+			if err != nil {
 				c.Error(fmt.Errorf("%s: %w", dat.name, err))
 			}
 		}()
@@ -436,7 +443,8 @@ func (c *Config) save(dat save) bool {
 
 	const size = 4 * 1024
 	buf := make([]byte, size)
-	if _, err := io.CopyBuffer(dst, strings.NewReader(dat.cmmt), buf); err != nil {
+	_, err = io.CopyBuffer(dst, strings.NewReader(dat.cmmt), buf)
+	if err != nil {
 		c.Error(fmt.Errorf("%s: %w", dat.name, err))
 		return false
 	}

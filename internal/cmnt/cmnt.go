@@ -49,7 +49,8 @@ func (e Export) Find(name string) string {
 	i := 1
 
 	if a := strings.Split(base, "_"); len(a) > 1 {
-		if n, err := strconv.Atoi(a[len(a)-1]); err == nil {
+		n, err := strconv.Atoi(a[len(a)-1])
+		if err == nil {
 			i = n + 1
 			base = strings.Join(a[:len(a)-1], "_")
 		}
@@ -79,6 +80,7 @@ func Self() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		const format = "self error: %w"
+
 		return "", fmt.Errorf(format, err)
 	}
 
@@ -88,5 +90,6 @@ func Self() (string, error) {
 // ExtValid checks that the named file is a known zip archive.
 func ExtValid(name string) bool {
 	const zip = ".zip"
+
 	return filepath.Ext(strings.ToLower(name)) == zip
 }

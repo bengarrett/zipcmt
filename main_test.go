@@ -20,31 +20,32 @@ func buildCLI(t *testing.T) string {
 		name += ".exe"
 	}
 	bin := filepath.Join(t.TempDir(), name)
-	cmd := exec.Command("go", "build", "-o", bin, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build failed: %v\n%s", err, out)
 	}
+
 	return bin
 }
 
 func runCLI(t *testing.T, bin string, args ...string) (string, int) {
 	t.Helper()
 
-	cmd := exec.Command(bin, args...)
+	cmd := exec.CommandContext(t.Context(), bin, args...)
 	out, err := cmd.CombinedOutput()
 	clean := color.ClearCode(string(out))
 	if err == nil {
 		return clean, 0
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		return clean, exitErr.ExitCode()
 	}
 	t.Fatalf("exec %v failed: %v", args, err)
+
 	return "", -1
 }
 
-func TestCLI(t *testing.T) {
+func TestCLI(t *testing.T) { //nolint:funlen
 	t.Parallel()
 
 	bin := buildCLI(t)

@@ -2,6 +2,7 @@ version: '2'
 linters:
   default: all
   disable:
+    - nlreturn
     - varnamelen
     - wsl_v5
     # retired
@@ -33,8 +34,10 @@ linters:
       - std-error-handling
     rules:
       - linters:
+          - exhaustruct_v5
           - goconst
           - gochecknoinits
+          - noinlineerr
         path: _test\.go
       - linters:
           - funlen

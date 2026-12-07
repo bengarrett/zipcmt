@@ -1,4 +1,3 @@
-//nolint:exhaustruct_v5,noinlineerr
 package benchmark_test
 
 import (

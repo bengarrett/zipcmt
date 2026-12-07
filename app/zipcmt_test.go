@@ -1,6 +1,6 @@
 // © Ben Garrett https://github.com/bengarrett/zipcmt
 
-//nolint:exhaustruct_v5,gochecknoglobals
+//nolint:gochecknoglobals
 package app_test
 
 import (
@@ -96,6 +96,7 @@ func Test_Read(t *testing.T) {
 			gotCmmt, err := app.Read(tt.fname, tt.fields.Raw)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Read() error = %v, wantErr %v", err, tt.wantErr)
+
 				return
 			}
 			if len(gotCmmt) > 0 != tt.wantCmmt {
@@ -358,6 +359,7 @@ func TestReadModes(t *testing.T) {
 		if err := f.Close(); err != nil {
 			t.Fatal(err)
 		}
+
 		return p
 	}
 

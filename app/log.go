@@ -20,7 +20,7 @@ import (
 
 var ErrLog = errors.New("log name not set")
 
-// Error saves the error to either a new or append an existing log file.
+// Error saves the error to a new or existing log file.
 func (c *Config) Error(err error) {
 	const format = "ERROR: %s"
 	if err == nil {
