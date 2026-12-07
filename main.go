@@ -65,7 +65,7 @@ func main() {
 	flag.StringVar(&configs.SaveName, "save", "",
 		"save the comments to this directory as unique named text files")
 	flag.StringVar(&configs.Scan, "scan", "",
-		"limit scan to specific archive types (zip, lha, zoo)")
+		"limit scan to specific archive types (zip, arj, lha, zoo)")
 	ver := flag.Bool("version", false,
 		"version and information for this program")
 
@@ -290,7 +290,7 @@ func helper(tw *tabwriter.Writer, name string) {
 	case "noprint":
 		fmt.Fprintf(tw, "    -p, -%v\t%v\n", "noprint", "suppress comment output, faster for large scans")
 	case "scan":
-		fmt.Fprintf(tw, "    -%v=TYPES\t%v\n", "scan", "limit scan to archive types (zip, lha, zoo)")
+		fmt.Fprintf(tw, "    -%v=TYPES\t%v\n", "scan", "limit scan to archive types (zip, arj, lha, zoo)")
 	case "norecursive":
 		fmt.Fprintf(tw, "    -%v, -%v\t%v\n", "r", "norecursive", "no subdirectory traversal")
 	case "regular":

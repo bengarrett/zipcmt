@@ -115,6 +115,7 @@ func TestValid(t *testing.T) {
 		{"lha", "somedir/somefile.lha", true},
 		{"lzh", "somedir/SOMEFILE.LZH", true},
 		{"zoo", "somedir/somefile.zoo", true},
+		{"arj", "somedir/somefile.arj", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

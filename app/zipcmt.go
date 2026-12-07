@@ -19,6 +19,7 @@ import (
 
 	"github.com/bengarrett/retrotxtgo/byter"
 	"github.com/bengarrett/sauce"
+	"github.com/bengarrett/zipcmt/internal/arj"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
 	"github.com/bengarrett/zipcmt/internal/lha"
 	"github.com/bengarrett/zipcmt/internal/zoo"
@@ -110,7 +111,7 @@ var (
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named archive (.zip, .lha, .lzh, .zoo) and return its comment.
+// Read the named archive (.zip, .arj, .lha, .lzh, .zoo) and return its comment.
 // The Raw config will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 func Read(name string, raw bool) (string, error) {
@@ -154,6 +155,12 @@ func Read(name string, raw bool) (string, error) {
 
 func readRaw(name string) (string, error) {
 	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arj":
+		cmmt, err := arj.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read arj: %w", err)
+		}
+		return cmmt, nil
 	case ".lha", ".lzh":
 		cmmt, err := lha.ReadFile(name)
 		if err != nil {
@@ -460,14 +467,15 @@ func (c *Config) init() {
 		c.hashes = make(hash)
 	}
 	if c.scanExts == nil && c.Scan != "" {
-		if exts, err := parseScan(c.Scan); err == nil {
+		exts, err := parseScan(c.Scan)
+		if err == nil {
 			c.scanExts = exts
 		}
 	}
 }
 
 func (c *Config) validExt(name string) bool {
-	if c.scanExts == nil {
+	if len(c.scanExts) == 0 {
 		return cmnt.ExtValid(name)
 	}
 
@@ -475,12 +483,12 @@ func (c *Config) validExt(name string) bool {
 }
 
 func parseScan(s string) (map[string]bool, error) {
+	exts := make(map[string]bool)
 	trimmed := strings.TrimSpace(s)
 	if trimmed == "" || strings.EqualFold(trimmed, "all") {
-		return nil, nil
+		return exts, nil
 	}
 
-	exts := make(map[string]bool)
 	for part := range strings.SplitSeq(trimmed, ",") {
 		key := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(part)), ".")
 		switch key {
@@ -488,6 +496,8 @@ func parseScan(s string) (map[string]bool, error) {
 			continue
 		case "zip":
 			exts[".zip"] = true
+		case "arj":
+			exts[".arj"] = true
 		case "lha", "lzh":
 			exts[".lha"] = true
 			exts[".lzh"] = true
@@ -496,9 +506,6 @@ func parseScan(s string) (map[string]bool, error) {
 		default:
 			return nil, fmt.Errorf("%w: %s", ErrScan, part)
 		}
-	}
-	if len(exts) == 0 {
-		return nil, nil
 	}
 
 	return exts, nil
