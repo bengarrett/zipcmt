@@ -21,6 +21,7 @@ import (
 	"github.com/bengarrett/sauce"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
 	"github.com/bengarrett/zipcmt/internal/lha"
+	"github.com/bengarrett/zipcmt/internal/zoo"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/gookit/color"
 	"golang.org/x/text/encoding/charmap"
@@ -106,7 +107,7 @@ var (
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named archive (.zip, .lha, .lzh) and return its comment.
+// Read the named archive (.zip, .lha, .lzh, .zoo) and return its comment.
 // The Raw config will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 func Read(name string, raw bool) (string, error) {
@@ -154,6 +155,12 @@ func readRaw(name string) (string, error) {
 		cmmt, err := lha.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read lha: %w", err)
+		}
+		return cmmt, nil
+	case ".zoo":
+		cmmt, err := zoo.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read zoo: %w", err)
 		}
 		return cmmt, nil
 	default:

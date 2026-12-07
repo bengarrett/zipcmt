@@ -87,10 +87,10 @@ func Self() (string, error) {
 	return exe, nil
 }
 
-// ExtValid checks that the named file is a supported archive (.zip, .lha, .lzh).
+// ExtValid checks that the named file is a supported archive (.zip, .lha, .lzh, .zoo).
 func ExtValid(name string) bool {
 	switch filepath.Ext(strings.ToLower(name)) {
-	case ".zip", ".lha", ".lzh":
+	case ".zip", ".lha", ".lzh", ".zoo":
 		return true
 	default:
 		return false
