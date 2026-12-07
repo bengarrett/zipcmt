@@ -74,12 +74,15 @@
             >No archive selected</span
           >
           <div class="preview-actions">
+            <label class="wrap-toggle"
+              ><input type="checkbox" id="optWrap" checked /> 80-col wrap</label
+            >
             <button type="button" id="copyBtn" disabled>Copy</button>
             <button type="button" id="saveBtn" disabled>Download .txt</button>
           </div>
         </div>
         <div class="preview-meta" id="previewMeta" hidden></div>
-        <pre class="terminal" id="previewBody"></pre>
+        <pre class="terminal wrap80" id="previewBody"></pre>
       </section>
     </main>
 

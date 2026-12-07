@@ -37,6 +37,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           cp web/index.html web/style.css web/app.js _site/
+          cp -r web/font _site/
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" _site/wasm_exec.js
           GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o _site/zipcmt.wasm ./cmd/wasm
       - name: Upload Pages artifact

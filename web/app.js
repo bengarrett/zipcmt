@@ -29,6 +29,7 @@ let lastFiles = [];
 let results = [];
 let selected = -1;
 
+// Load and start the Go WebAssembly module.
 const go = new Go();
 WebAssembly.instantiateStreaming(fetch('zipcmt.wasm'), go.importObject)
   .then((res) => {
@@ -41,6 +42,7 @@ WebAssembly.instantiateStreaming(fetch('zipcmt.wasm'), go.importObject)
     statusEl.textContent = 'WASM load failed: ' + err.message;
   });
 
+// Return the set of enabled archive extensions from the format checkboxes.
 function allowedExts() {
   const exts = new Set();
   document.querySelectorAll('.fmt:checked').forEach((cb) => {
@@ -59,6 +61,7 @@ function fileExt(name) {
   return i >= 0 ? name.slice(i).toLowerCase() : '';
 }
 
+// Hash trimmed comment text for client-side deduplication.
 async function sha256(text) {
   const buf = new TextEncoder().encode(text.trim());
   const hash = await crypto.subtle.digest('SHA-256', buf);
@@ -67,6 +70,7 @@ async function sha256(text) {
     .join('');
 }
 
+// Scan selected or dropped files through WASM and populate the sidebar.
 async function scanFiles(files) {
   lastFiles = Array.from(files);
   const exts = allowedExts();
@@ -145,6 +149,29 @@ function formatBytes(bytes) {
   return `${n.toFixed(1)} ${units[i]}`;
 }
 
+// Hard-wrap plain text lines at 80 columns for DOS auto-wrap art.
+function wrap80Text(text) {
+  return text
+    .split('\n')
+    .map((line) => {
+      if (line.length <= 80) return line;
+      const out = [];
+      for (let i = 0; i < line.length; i += 80) out.push(line.slice(i, i + 80));
+      return out.join('\n');
+    })
+    .join('\n');
+}
+
+function renderPreview(comment) {
+  const wrap = document.getElementById('optWrap').checked;
+  if (!comment.includes('\x1b[')) {
+    previewBody.textContent = wrap ? wrap80Text(comment) : comment;
+  } else {
+    previewBody.innerHTML = ansiToHTML(comment);
+  }
+}
+
+// Render the selected archive's metadata and comment in the preview pane.
 function selectItem(idx) {
   if (idx < 0 || idx >= results.length) return;
   selected = idx;
@@ -165,7 +192,7 @@ function selectItem(idx) {
   previewMeta.textContent = parts.join('  |  ');
   previewMeta.hidden = false;
 
-  previewBody.innerHTML = ansiToHTML(item.comment);
+  renderPreview(item.comment);
   copyBtn.disabled = false;
   saveBtn.disabled = false;
   document
@@ -184,6 +211,7 @@ function clearPreview() {
 
 clearPreview();
 
+// Standard and bright 16-color ANSI SGR palettes.
 const ansiColors = [
   '#000',
   '#c23621',
@@ -212,53 +240,146 @@ function escapeHTML(s) {
   );
 }
 
+// Render ANSI escape sequences (colors and cursor movement) onto an 80-column cell grid.
 function ansiToHTML(text) {
-  const re = /\x1b\[([0-9;?]*)([A-Za-z])/g;
-  let out = '',
-    last = 0,
+  if (!text.includes('\x1b[')) return escapeHTML(text);
+
+  const cols = 80;
+  const grid = [];
+  let row = 0,
+    col = 0,
+    savedRow = 0,
+    savedCol = 0,
     fg = '',
     bg = '',
-    bold = false,
-    m;
-  const span = (chunk) => {
-    if (!chunk) return '';
-    const styles = [];
-    if (fg) styles.push('color:' + fg);
-    if (bg) styles.push('background:' + bg);
-    if (bold) styles.push('font-weight:bold');
-    const safe = escapeHTML(chunk);
-    return styles.length
-      ? `<span style="${styles.join(';')}">${safe}</span>`
-      : safe;
+    bold = false;
+
+  const ensureRow = (r) => {
+    while (grid.length <= r) grid.push([]);
   };
+  const putChar = (ch) => {
+    if (ch === '\r') {
+      col = 0;
+      return;
+    }
+    if (ch === '\n') {
+      row++;
+      col = 0;
+      return;
+    }
+    if (ch === '\t') {
+      col = (Math.floor(col / 8) + 1) * 8;
+      if (col >= cols) {
+        row++;
+        col = 0;
+      }
+      return;
+    }
+    if (col >= cols) {
+      row++;
+      col = 0;
+    }
+    ensureRow(row);
+    grid[row][col] = { ch, fg, bg, bold };
+    col++;
+  };
+
+  const re = /\x1b\[([0-9;?]*)([A-Za-z])/g;
+  let last = 0,
+    m;
   while ((m = re.exec(text)) !== null) {
-    out += span(text.slice(last, m.index));
+    for (const ch of text.slice(last, m.index)) putChar(ch);
     last = re.lastIndex;
     const params = m[1];
     const cmd = m[2];
-    if (cmd === 'C') {
-      const n = parseInt(params, 10) || 1;
-      out += span(' '.repeat(Math.min(n, 200)));
-      continue;
-    }
-    if (cmd !== 'm') continue;
-    const codes = params ? params.split(';').map(Number) : [0];
-    for (const c of codes) {
-      if (c === 0) {
-        fg = '';
-        bg = '';
-        bold = false;
-      } else if (c === 1) bold = true;
-      else if (c >= 30 && c <= 37)
-        fg = (bold ? ansiBright : ansiColors)[c - 30];
-      else if (c >= 90 && c <= 97) fg = ansiBright[c - 90];
-      else if (c >= 40 && c <= 47) bg = ansiColors[c - 40];
-      else if (c >= 100 && c <= 107) bg = ansiBright[c - 100];
+    const nums = params ? params.split(';').map((s) => parseInt(s, 10) || 0) : [];
+    const n1 = nums[0] || 1;
+
+    if (cmd === 'm') {
+      // Text color and style.
+      const codes = params ? nums : [0];
+      for (const c of codes) {
+        if (c === 0) {
+          // Reset style.
+          fg = '';
+          bg = '';
+          bold = false;
+        } else if (c === 1) bold = true; // Bold / bright.
+        else if (c >= 30 && c <= 37) fg = (bold ? ansiBright : ansiColors)[c - 30]; // Text color.
+        else if (c >= 90 && c <= 97) fg = ansiBright[c - 90]; // Bright text color.
+        else if (c >= 40 && c <= 47) bg = ansiColors[c - 40]; // Background color.
+        else if (c >= 100 && c <= 107) bg = ansiBright[c - 100]; // Bright background.
+      }
+    } else if (cmd === 'A') {
+      // Move cursor up.
+      row = Math.max(0, row - n1);
+    } else if (cmd === 'B') {
+      // Move cursor down.
+      row += n1;
+    } else if (cmd === 'C') {
+      // Move cursor right.
+      col = Math.min(cols - 1, col + n1);
+    } else if (cmd === 'D') {
+      // Move cursor left.
+      col = Math.max(0, col - n1);
+    } else if (cmd === 'H' || cmd === 'f') {
+      // Jump to row and column.
+      row = Math.max(0, (nums[0] || 1) - 1);
+      col = Math.max(0, (nums[1] || 1) - 1);
+    } else if (cmd === 's') {
+      // Remember cursor spot.
+      savedRow = row;
+      savedCol = col;
+    } else if (cmd === 'u') {
+      // Return to saved spot.
+      row = savedRow;
+      col = savedCol;
+    } else if (cmd === 'J' && nums[0] === 2) {
+      // Clear screen.
+      grid.length = 0;
+      row = 0;
+      col = 0;
+    } else if (cmd === 'K') {
+      // Clear rest of line.
+      if (grid[row]) grid[row].length = col;
     }
   }
-  return out + span(text.slice(last));
+  for (const ch of text.slice(last)) putChar(ch);
+
+  while (grid.length > 0 && grid[grid.length - 1].length === 0) grid.pop();
+
+  return grid
+    .map((line) => {
+      let out = '',
+        run = '',
+        curStyle = '';
+      const flush = () => {
+        if (!run) return;
+        const safe = escapeHTML(run);
+        out += curStyle ? `<span style="${curStyle}">${safe}</span>` : safe;
+        run = '';
+      };
+      for (let i = 0; i < line.length; i++) {
+        const cell = line[i];
+        const ch = cell ? cell.ch : ' ';
+        const parts = [];
+        if (cell && cell.fg) parts.push('color:' + cell.fg);
+        if (cell && cell.bg) parts.push('background:' + cell.bg);
+        if (cell && cell.bold) parts.push('font-weight:bold');
+        const style = parts.join(';');
+        if (style !== curStyle) {
+          flush();
+          curStyle = style;
+        }
+        run += ch;
+      }
+      flush();
+      return out;
+    })
+    .join('\n');
 }
 
+// Recursively collect files from drag-and-drop directory entries.
 async function collectEntry(entry, out) {
   if (entry.isFile) {
     const f = await new Promise((res, rej) => entry.file(res, rej));
@@ -272,6 +393,7 @@ async function collectEntry(entry, out) {
   }
 }
 
+// File/folder pickers, drag-and-drop, toolbar actions, and keyboard navigation.
 pickFiles.addEventListener('click', () => fileInput.click());
 pickFolder.addEventListener('click', () => folderInput.click());
 fileInput.addEventListener('change', () => {
@@ -334,6 +456,10 @@ document.querySelectorAll('#optDupes, #optRaw, .fmt').forEach((el) => {
   el.addEventListener('change', () => {
     if (lastFiles.length) scanFiles(lastFiles);
   });
+});
+document.getElementById('optWrap').addEventListener('change', (e) => {
+  previewBody.classList.toggle('wrap80', e.target.checked);
+  if (selected >= 0) renderPreview(results[selected].comment);
 });
 document.addEventListener('keydown', (e) => {
   if (results.length === 0) return;
