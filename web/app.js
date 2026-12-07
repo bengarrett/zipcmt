@@ -64,6 +64,7 @@ WebAssembly.instantiateStreaming(fetch('zipcmt.wasm'), go.importObject)
     statusEl.textContent = 'Ready';
     pickFiles.disabled = false;
     pickFolder.disabled = false;
+    if (results.length === 0) clearPreview();
   })
   .catch((err) => {
     statusEl.textContent = 'WASM load failed: ' + err.message;
@@ -251,11 +252,22 @@ function selectItem(idx) {
     .forEach((el, i) => el.classList.toggle('active', i === idx));
 }
 
+function logoText() {
+  const info = window.zipcmtVersion;
+  if (!info || !info.version) return defaultLogo;
+  const dateStr = info.date && info.date !== 'unset' ? info.date.slice(0, 10) : '';
+  const parts = [`v${info.version}`];
+  if (dateStr) parts.push(dateStr);
+  const line = parts.join(' · ');
+  const pad = ' '.repeat(Math.max(0, Math.floor((78 - line.length) / 2)));
+  return `${defaultLogo}\n\n${pad}${line}`;
+}
+
 function clearPreview() {
   previewTitle.textContent = 'No archive selected';
   previewMeta.textContent = '';
   previewMeta.hidden = true;
-  previewBody.textContent = defaultLogo;
+  previewBody.textContent = logoText();
   copyBtn.disabled = true;
   saveBtn.disabled = true;
   saveRawBtn.disabled = true;
