@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/bengarrett/zipcmt.svg)](https://pkg.go.dev/github.com/bengarrett/zipcmt)
 
-Zipcmt is a super-fast batch zip file comment viewer and extractor.
+Zipcmt is a super-fast batch zip and LHA/LZH file comment viewer and extractor.
 
 - Using a modern PC with the zip files stored on a solid-state drive, zipcmt handles many thousands of archives per second.
 - Comments convert to Unicode text for easy viewing, editing, or web hosting.<br>

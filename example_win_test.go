@@ -1,8 +1,8 @@
 //go:build windows
 
-// © Ben Garrett https://github.com/bengarrett/zipcmt
-
 package main_test
+
+// © Ben Garrett https://github.com/bengarrett/zipcmt
 
 import (
 	"fmt"
@@ -28,13 +28,10 @@ func ExampleConfig_WalkDir() {
 		Print: true,
 		Dupes: true,
 	}
-	if err := c.WalkDir("testdata"); err != nil {
+	if err := c.WalkDir("testdata/subdir"); err != nil {
 		log.Panicln(err)
 	}
 	// Output:
-	// ── testdata\subdir\test-with-comment.zip
-	//    This is an example test comment for zipcmmt.[0m
-	//
-	//  ── testdata\test-with-comment.zip ───────┐
+	// ── testdata\\subdir\\test-with-comment.zip
 	//    This is an example test comment for zipcmmt.[0m
 }

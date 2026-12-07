@@ -14,13 +14,17 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/bengarrett/retrotxtgo/byter"
 	"github.com/bengarrett/sauce"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
+	"github.com/bengarrett/zipcmt/internal/lha"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/gookit/color"
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/japanese"
 )
 
 // Config zipcmt to walk one or more directories.
@@ -102,17 +106,14 @@ var (
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named zip file and return the zip comment.
+// Read the named archive (.zip, .lha, .lzh) and return its comment.
 // The Raw config will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 func Read(name string, raw bool) (string, error) {
-	r, err := zip.OpenReader(name)
+	cmmt, err := readRaw(name)
 	if err != nil {
 		return "", ErrRead
 	}
-	defer r.Close()
-
-	cmmt := r.Comment
 	if cmmt == "" {
 		return "", nil
 	}
@@ -135,12 +136,72 @@ func Read(name string, raw bool) (string, error) {
 		cmmt = string(sauce.Trim(p))
 	}
 
+	if decoded := tryShiftJIS([]byte(cmmt)); decoded != "" {
+		return decoded, nil
+	}
+
 	b, err := byter.Decode(charmap.CodePage437, cmmt)
 	if err != nil {
 		return "", fmt.Errorf("codepage 437 decoder: %w", err)
 	}
 
 	return string(b), nil
+}
+
+func readRaw(name string) (string, error) {
+	switch filepath.Ext(strings.ToLower(name)) {
+	case ".lha", ".lzh":
+		cmmt, err := lha.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read lha: %w", err)
+		}
+		return cmmt, nil
+	default:
+		r, err := zip.OpenReader(name)
+		if err != nil {
+			return "", fmt.Errorf("open zip: %w", err)
+		}
+		defer r.Close()
+
+		return r.Comment, nil
+	}
+}
+
+// tryShiftJIS decodes b as Shift-JIS if it is valid Shift-JIS containing
+// Hiragana, full-width Katakana, or CJK runes (avoiding false positives on
+// CP437 box-drawing bytes that overlap half-width katakana 0xA1..0xDF).
+func tryShiftJIS(b []byte) string {
+	const (
+		katakanaStart = 0x30A0
+		katakanaEnd   = 0x30FF
+	)
+
+	hasHigh := false
+	for _, c := range b {
+		if c >= utf8.RuneSelf {
+			hasHigh = true
+			break
+		}
+	}
+	if !hasHigh {
+		return ""
+	}
+
+	decoded, err := japanese.ShiftJIS.NewDecoder().Bytes(b)
+	if err != nil {
+		return ""
+	}
+
+	for _, r := range string(decoded) {
+		if r == utf8.RuneError {
+			return ""
+		}
+		if unicode.In(r, unicode.Hiragana, unicode.Han) || (r >= katakanaStart && r <= katakanaEnd) {
+			return string(decoded)
+		}
+	}
+
+	return ""
 }
 
 // WalkDirs walks the directories provided by the Arg slice for zip archives to extract any found comments.
@@ -323,7 +384,7 @@ func (c *Config) Separator(name string) string {
 
 	l := len(pointer) + len(name)
 	if l >= fileID {
-		return fmt.Sprintf("%s%s\n", pointer, name)
+		return fmt.Sprintf("\n%s%s\n", pointer, name)
 	}
 
 	return fmt.Sprintf("\n%s%s %s\u2510\n", pointer, name, strings.Repeat("\u2500", fileID-l))

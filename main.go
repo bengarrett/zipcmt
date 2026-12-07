@@ -215,7 +215,7 @@ func help(w io.Writer, logo bool) {
 func helpForOS(w io.Writer, logo bool, goos string) {
 	if logo {
 		fmt.Fprintln(w, brand)
-		fmt.Fprint(w, " Zip Comment is the super-fast, batch zip file-comment viewer and extractor.\n"+
+		fmt.Fprint(w, " Zip Comment is the super-fast, batch zip and LHA/LZH file-comment viewer and extractor.\n"+
 			" Using a modern PC, zipcmt handles many thousands of archives per second.\n\n")
 	}
 
