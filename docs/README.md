@@ -5,12 +5,12 @@
 Zipcmt is a super-fast batch archive comment viewer and extractor.
 
 - Support for ZIP, ARJ, LHA/LZH, RAR, and ZOO archives.
-- Using a modern PC with archives stored on a solid-state drive, zipcmt handles many thousands of archives per second.
-- Comments convert to Unicode text for easy viewing, editing, or web hosting.
+- On modern hardware zipcmt handles many thousands of archives per second.
+- Comments convert to Unicode text for easy viewing or web hosting.
 - Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
 - Rarely see duplicate comments to avoid those annoying lists of identical site adverts.
-- Transfer the source archive file last modification dates over to the saved comments.
-- Tailored to both Windows and POSIX terminal platforms.
+- Copy the source archive, file last modification dates over to the saved comments.
+- Tailored for all terminal platforms.
 
 ## Downloads
 
