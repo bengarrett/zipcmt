@@ -17,6 +17,7 @@ linters:
         main:
           allow:
             - $gostd
+            - 'golang.org/x/sys'
             - 'golang.org/x/text'
             - 'github.com/nalgeon/be'
             - 'github.com/bengarrett/zipcmt'

@@ -32,6 +32,6 @@ func ExampleConfig_WalkDir() {
 		log.Panicln(err)
 	}
 	// Output:
-	// ── testdata\\subdir\\test-with-comment.zip
+	// ── testdata\subdir\test-with-comment.zip ─────────────────────────────────────┐
 	//    This is an example test comment for zipcmmt.[0m
 }

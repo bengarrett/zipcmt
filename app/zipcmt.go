@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -296,7 +297,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 		c.Zips++
 		if !c.test && !c.Print && !c.Quiet {
 			fmt.Fprint(os.Stdout, "\r", color.Secondary.Sprint("Scanned "),
-				color.Primary.Sprintf("%d zip archives", c.Zips))
+				color.Primary.Sprintf("%d archives", c.Zips))
 		}
 		// read zip file comment
 		cmmt, err := Read(path, c.Raw)
@@ -416,7 +417,7 @@ func (c *Config) Separator(name string) string {
 		return ""
 	}
 
-	const fileID = 45
+	width := separatorWidth()
 	const pointer = " \u2500\u2500 "
 	dir, err := os.UserHomeDir()
 	if err == nil {
@@ -426,12 +427,31 @@ func (c *Config) Separator(name string) string {
 		}
 	}
 
-	l := len(pointer) + len(name)
-	if l >= fileID {
-		return fmt.Sprintf("\n%s%s\n", pointer, name)
+	l := utf8.RuneCountInString(pointer) + utf8.RuneCountInString(name)
+	if l >= width {
+		return fmt.Sprintf("\n%s%s\n", color.Secondary.Sprint(pointer), name)
 	}
 
-	return fmt.Sprintf("\n%s%s %s\u2510\n", pointer, name, strings.Repeat("\u2500", fileID-l))
+	rule := strings.Repeat("\u2500", width-l) + "\u2510"
+	return fmt.Sprintf("\n%s%s %s\n", color.Secondary.Sprint(pointer), name, color.Secondary.Sprint(rule))
+}
+
+func separatorWidth() int {
+	const (
+		defaultWidth = 78
+		margin       = 2
+	)
+	if w := termWidth(); w > margin {
+		return min(w-margin, defaultWidth)
+	}
+	if cols := os.Getenv("COLUMNS"); cols != "" {
+		w, err := strconv.Atoi(cols)
+		if err == nil && w > margin {
+			return min(w-margin, defaultWidth)
+		}
+	}
+
+	return defaultWidth
 }
 
 // Status summarizes the zip files scan.
@@ -464,7 +484,7 @@ func (c *Config) Status() string {
 		s = "\r"
 	}
 	s += color.Secondary.Sprint("Scanned ") +
-		color.Primary.Sprintf("%d zip %s", c.Zips, a)
+		color.Primary.Sprintf("%d %s", c.Zips, a)
 	if c.SaveName != "" && c.saved != c.Cmmts {
 		s += color.Secondary.Sprint(", saved ") +
 			color.Primary.Sprintf("%d text files", c.saved)

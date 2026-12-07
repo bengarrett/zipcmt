@@ -141,7 +141,7 @@ func TestConfig_separator(t *testing.T) {
 		want   string
 	}{
 		{"empty", fields{}, "", ""},
-		{"print", fields{Print: true}, "somefile.zip", "── somefile.zip ─────────────────────────┐"},
+		{"print", fields{Print: true}, "somefile.zip", "── somefile.zip ──────────────────────────────────────────────────────────────┐"},
 		{"quiet", fields{Print: true, Quiet: true}, "somefile.zip", ""},
 	}
 	for _, tt := range tests {
@@ -184,9 +184,9 @@ func TestConfig_Status(t *testing.T) {
 		fields fields
 		want   string
 	}{
-		{"none", fields{}, "Scanned 0 zip archives and found 0 unique comments"},
-		{"one", fields{zips: 1, cmmts: 1}, "Scanned 1 zip archive and found 1 unique comment"},
-		{"multi", fields{zips: 5, cmmts: 2}, "Scanned 5 zip archives and found 2 unique comments"},
+		{"none", fields{}, "Scanned 0 archives and found 0 unique comments"},
+		{"one", fields{zips: 1, cmmts: 1}, "Scanned 1 archive and found 1 unique comment"},
+		{"multi", fields{zips: 5, cmmts: 2}, "Scanned 5 archives and found 2 unique comments"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

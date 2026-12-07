@@ -4,7 +4,7 @@
 
 Zipcmt is a super-fast batch archive comment viewer and extractor.
 
-- Support for ZIP, ARJ, LHA/LZH, and ZOO archives.
+- Support for ZIP, ARJ, LHA/LZH, RAR, and ZOO archives.
 - Using a modern PC with archives stored on a solid-state drive, zipcmt handles many thousands of archives per second.
 - Comments convert to Unicode text for easy viewing, editing, or web hosting.
 - Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
@@ -41,7 +41,7 @@ $ zipcmt testdata/
 #  ── testdata/test-with-comment.zip ───────┐
 #    This is an example test comment for zipcmt.
 #
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 ```
 
 #### Only print the comments
@@ -59,7 +59,7 @@ Linux, Apple...
 ```sh
 $ zipcmt --noprint --save=~ testdata/
 
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 
 $ cat ~/test-with-comment-zipcomment.txt
 
@@ -71,7 +71,7 @@ Windows PowerShell
 ```powershell
 PS> zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\testdata\
 
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 
 PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 
@@ -87,3 +87,11 @@ PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 Reddit user [Iron_Slug](https://www.reddit.com/user/Iron_Slug/) in [r/bbs](https://www.reddit.com/r/bbs/) created a [huge online collection of BBS ads](https://www.ipingthereforeiam.com/bbs/gallery/zip/), many of which were captured using zipcmt.
 
 The website Defacto2 has [a large collection of uncurated BBS ads](https://defacto2.net/f/b428b6e) also captured using zipcmt.
+
+## Limitations
+
+The following archives with comments are not supported:
+
+- RAR v3 and RAR v4 as the comments were often compressed in the archive.
+- ACE archives compress comments using an undocumented codec.
+- ZOO v1 only supports per-file comments.
