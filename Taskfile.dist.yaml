@@ -89,3 +89,9 @@ tasks:
     desc: 'Build and run the CLI smoke test suite against testdata.'
     cmds:
       - go test -v -count=1 -run TestCLI .
+  web: # to redeploy remotely: gh workflow run pages.yml
+    desc: 'Run a local HTTP server for web/.'
+    cmds:
+      - GOOS=js GOARCH=wasm go build -o web/zipcmt.wasm ./cmd/wasm
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/wasm_exec.js
+      - cmd: go run web/serve.go
