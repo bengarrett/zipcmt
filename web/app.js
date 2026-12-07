@@ -109,6 +109,7 @@ async function scanFiles(files) {
       size: file.size,
       lastModified: file.lastModified,
       comment: res.comment,
+      rawBytes: res.rawBytes || null,
     });
   }
 
@@ -178,7 +179,9 @@ function selectItem(idx) {
   const item = results[idx];
   previewTitle.textContent = item.path;
 
-  const cmtBytes = new TextEncoder().encode(item.comment).length;
+  const cmtBytes = item.rawBytes
+    ? item.rawBytes.byteLength
+    : new TextEncoder().encode(item.comment).length;
   const lines = item.comment.split(/\r?\n/).length;
   const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
   const hasANSI = /\x1b\[[0-9;]*m/.test(item.comment);
@@ -433,9 +436,9 @@ saveBtn.addEventListener('click', () => {
     .split(/[\\/]/)
     .pop()
     .replace(/\.[^.]+$/, '');
-  const blob = new Blob([item.comment], {
-    type: 'text/plain;charset=utf-8',
-  });
+  const blob = item.rawBytes
+    ? new Blob([item.rawBytes], { type: 'application/octet-stream' })
+    : new Blob([item.comment], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = base + '-zipcomment.txt';

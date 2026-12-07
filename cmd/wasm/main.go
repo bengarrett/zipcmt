@@ -33,5 +33,11 @@ func readArchive(_ js.Value, args []js.Value) any {
 		return map[string]any{"comment": "", "error": err.Error()}
 	}
 
+	if raw {
+		rawOut := js.Global().Get("Uint8Array").New(len(cmmt))
+		js.CopyBytesToJS(rawOut, []byte(cmmt))
+		return map[string]any{"comment": cmmt, "rawBytes": rawOut, "error": ""}
+	}
+
 	return map[string]any{"comment": cmmt, "error": ""}
 }
