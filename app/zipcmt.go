@@ -33,13 +33,38 @@ import (
 	"golang.org/x/text/encoding/japanese"
 )
 
+// Archive bits of supported archive formats to scan.
+// A zero value scans all supported formats.
+type Archive uint8
+
+const (
+	ZIP Archive = 1 << iota // .zip
+	ARC                     // .arc, .pak
+	ARJ                     // .arj
+	LHA                     // .lha, .lzh
+	RAR                     // .rar
+	ZOO                     // .zoo
+)
+
+const (
+	aarc = ".arc"
+	aarj = ".arj"
+	alha = ".lha"
+	alzh = ".lzh"
+	apak = ".pak"
+	arar = ".rar"
+	azip = ".zip"
+	azoo = ".zoo"
+)
+
 // Config zipcmt to walk one or more directories.
 type Config struct {
 	internal
 
 	Dirs      []string // Dirs are the directory paths to walk.
 	SaveName  string   // SaveName is an optional directory path to save any found comments as uniquely named text files.
-	Scan      string   // Scan limits scanning to specific comma-separated archive types (example: "zip,lha,zoo").
+	Archives  Archive  // Archives limits scanning to specific archive formats (0 scans all).
+	Scan      string   // Deprecated: Use Archives instead.
 	Dupes     bool     // Dupes shows all comments, including duplicates found in multiple zips.
 	Export    bool     // Export the comments as text files stored alongside the source zip files.
 	Log       bool     // Log creates a logfile for debugging.
@@ -55,14 +80,13 @@ type Config struct {
 }
 
 type internal struct {
-	test     bool
-	log      string
-	names    uint
-	saved    int
-	exports  cmnt.Export
-	hashes   hash
-	scanExts map[string]bool
-	timer    time.Time
+	test    bool
+	log     string
+	names   uint
+	saved   int
+	exports cmnt.Export
+	hashes  hash
+	timer   time.Time
 }
 
 // SetLog sets the full path to a new log file with a name based on the current date and time.
@@ -189,31 +213,31 @@ func decodeRaw(cmmt string, raw bool) (string, error) {
 func readRawBytes(name string, data []byte) (string, error) {
 	br := bytes.NewReader(data)
 	switch filepath.Ext(strings.ToLower(name)) {
-	case ".arc", ".pak":
+	case aarc, apak:
 		cmmt, err := arc.Read(br)
 		if err != nil {
 			return "", fmt.Errorf("read arc: %w", err)
 		}
 		return cmmt, nil
-	case ".arj":
+	case aarj:
 		cmmt, err := arj.Read(br)
 		if err != nil {
 			return "", fmt.Errorf("read arj: %w", err)
 		}
 		return cmmt, nil
-	case ".lha", ".lzh":
+	case alha, alzh:
 		cmmt, err := lha.Read(br)
 		if err != nil {
 			return "", fmt.Errorf("read lha: %w", err)
 		}
 		return cmmt, nil
-	case ".rar":
+	case arar:
 		cmmt, err := rar.Read(br)
 		if err != nil {
 			return "", fmt.Errorf("read rar: %w", err)
 		}
 		return cmmt, nil
-	case ".zoo":
+	case azoo:
 		cmmt, err := zoo.Read(br)
 		if err != nil {
 			return "", fmt.Errorf("read zoo: %w", err)
@@ -231,31 +255,31 @@ func readRawBytes(name string, data []byte) (string, error) {
 
 func readRaw(name string) (string, error) {
 	switch filepath.Ext(strings.ToLower(name)) {
-	case ".arc", ".pak":
+	case aarc, apak:
 		cmmt, err := arc.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read arc: %w", err)
 		}
 		return cmmt, nil
-	case ".arj":
+	case aarj:
 		cmmt, err := arj.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read arj: %w", err)
 		}
 		return cmmt, nil
-	case ".lha", ".lzh":
+	case alha, alzh:
 		cmmt, err := lha.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read lha: %w", err)
 		}
 		return cmmt, nil
-	case ".rar":
+	case arar:
 		cmmt, err := rar.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read rar: %w", err)
 		}
 		return cmmt, nil
-	case ".zoo":
+	case azoo:
 		cmmt, err := zoo.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read zoo: %w", err)
@@ -453,11 +477,13 @@ func walkErrs(root string, err error) error {
 
 // Clean the syntax and check the usability of the SaveName directory path and Scan filter.
 func (c *Config) Clean() error {
-	exts, err := parseScan(c.Scan)
-	if err != nil {
-		return err
+	if c.Archives == 0 && c.Scan != "" {
+		a, err := ParseArchives(c.Scan)
+		if err != nil {
+			return err
+		}
+		c.Archives = a
 	}
-	c.scanExts = exts
 
 	const format = "%s: export %w"
 	name := c.SaveName
@@ -592,54 +618,69 @@ func (c *Config) init() {
 	if c.hashes == nil {
 		c.hashes = make(hash)
 	}
-	if c.scanExts == nil && c.Scan != "" {
-		exts, err := parseScan(c.Scan)
+	if c.Archives == 0 && c.Scan != "" {
+		a, err := ParseArchives(c.Scan)
 		if err == nil {
-			c.scanExts = exts
+			c.Archives = a
 		}
 	}
 }
 
 func (c *Config) validExt(name string) bool {
-	if len(c.scanExts) == 0 {
+	if c.Archives == 0 {
 		return cmnt.ExtValid(name)
 	}
 
-	return c.scanExts[filepath.Ext(strings.ToLower(name))]
+	switch filepath.Ext(strings.ToLower(name)) {
+	case azip:
+		return c.Archives&ZIP != 0
+	case aarc, apak:
+		return c.Archives&ARC != 0
+	case aarj:
+		return c.Archives&ARJ != 0
+	case alha, alzh:
+		return c.Archives&LHA != 0
+	case arar:
+		return c.Archives&RAR != 0
+	case azoo:
+		return c.Archives&ZOO != 0
+	default:
+		return false
+	}
 }
 
-func parseScan(s string) (map[string]bool, error) {
-	exts := make(map[string]bool)
+// ParseArchives parses a comma-separated list of archive format names
+// (zip, arc, pak, arj, lha, lzh, rar, zoo, or all) into an Archive bitmask.
+func ParseArchives(s string) (Archive, error) {
 	trimmed := strings.TrimSpace(s)
 	if trimmed == "" || strings.EqualFold(trimmed, "all") {
-		return exts, nil
+		return 0, nil
 	}
 
+	var mask Archive
 	for part := range strings.SplitSeq(trimmed, ",") {
 		key := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(part)), ".")
 		switch key {
 		case "":
 			continue
 		case "zip":
-			exts[".zip"] = true
+			mask |= ZIP
 		case "arc", "pak":
-			exts[".arc"] = true
-			exts[".pak"] = true
+			mask |= ARC
 		case "arj":
-			exts[".arj"] = true
+			mask |= ARJ
 		case "lha", "lzh":
-			exts[".lha"] = true
-			exts[".lzh"] = true
+			mask |= LHA
 		case "rar":
-			exts[".rar"] = true
+			mask |= RAR
 		case "zoo":
-			exts[".zoo"] = true
+			mask |= ZOO
 		default:
-			return nil, fmt.Errorf("%w: %s", ErrScan, part)
+			return 0, fmt.Errorf("%w: %s", ErrScan, part)
 		}
 	}
 
-	return exts, nil
+	return mask, nil
 }
 
 // lastMod preserves the zip file's last modification date.

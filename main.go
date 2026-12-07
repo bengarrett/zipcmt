@@ -42,6 +42,7 @@ const (
 func main() {
 	var configs app.Config
 	var noprint bool
+	var scan string
 
 	configs.SetTimer()
 
@@ -66,7 +67,7 @@ func main() {
 		"use the original comment text encoding (CP437, ISO-8859"+ellipsis+") instead of Unicode")
 	flag.StringVar(&configs.SaveName, "save", "",
 		"save the comments to this directory as unique named text files")
-	flag.StringVar(&configs.Scan, "scan", "",
+	flag.StringVar(&scan, "scan", "",
 		"limit scan to specific archive types (zip, arc, arj, lha, rar, zoo)")
 	ver := flag.Bool("version", false,
 		"version and information for this program")
@@ -116,6 +117,15 @@ func main() {
 	}
 	if *aliasA {
 		configs.Dupes = true
+	}
+	if scan != "" {
+		a, err := app.ParseArchives(scan)
+		if err != nil {
+			configs.Error(err)
+			fmt.Fprintln(os.Stdout, configs.Status())
+			return
+		}
+		configs.Archives = a
 	}
 
 	// directories to scan
