@@ -159,6 +159,10 @@ func decodeRaw(cmmt string, raw bool) (string, error) {
 	if ok := sauce.Contains(p); ok {
 		cmmt = string(sauce.Trim(p))
 	}
+	// Strip DOS Ctrl-Z (0x1A) EOF marker and any trailing sector padding.
+	if before, _, ok := strings.Cut(cmmt, "\x1a"); ok {
+		cmmt = before
+	}
 
 	if hasHighBytes(cmmt) && utf8.ValidString(cmmt) {
 		return cmmt, nil
@@ -261,12 +265,15 @@ func hasHighBytes(s string) bool {
 }
 
 // tryShiftJIS decodes b as Shift-JIS if it is valid Shift-JIS containing
-// Hiragana, full-width Katakana, or CJK runes (avoiding false positives on
-// CP437 box-drawing bytes that overlap half-width katakana 0xA1..0xDF).
+// more full-width Japanese runes (Hiragana, Katakana, CJK) than half-width
+// katakana (0xFF61..0xFF9F, which overlaps CP437 box-drawing 0xA1..0xDF).
 func tryShiftJIS(b []byte) string {
 	const (
 		katakanaStart = 0x30A0
 		katakanaEnd   = 0x30FF
+		halfKataStart = 0xFF61
+		halfKataEnd   = 0xFF9F
+		minFullWidth  = 2
 	)
 
 	hasHigh := false
@@ -285,13 +292,19 @@ func tryShiftJIS(b []byte) string {
 		return ""
 	}
 
+	var fullWidth, halfWidth int
 	for _, r := range string(decoded) {
 		if r == utf8.RuneError {
 			return ""
 		}
 		if unicode.In(r, unicode.Hiragana, unicode.Han) || (r >= katakanaStart && r <= katakanaEnd) {
-			return string(decoded)
+			fullWidth++
+		} else if r >= halfKataStart && r <= halfKataEnd {
+			halfWidth++
 		}
+	}
+	if fullWidth >= minFullWidth && fullWidth > halfWidth {
+		return string(decoded)
 	}
 
 	return ""
