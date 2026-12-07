@@ -24,7 +24,6 @@ func buildCLI(t *testing.T) string {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build failed: %v\n%s", err, out)
 	}
-
 	return bin
 }
 
@@ -41,7 +40,6 @@ func runCLI(t *testing.T, bin string, args ...string) (string, int) {
 		return clean, exitErr.ExitCode()
 	}
 	t.Fatalf("exec %v failed: %v", args, err)
-
 	return "", -1
 }
 
@@ -49,7 +47,6 @@ func TestCLI(t *testing.T) { //nolint:funlen
 	t.Parallel()
 
 	bin := buildCLI(t)
-
 	tests := []struct {
 		name        string
 		args        []string
@@ -57,67 +54,46 @@ func TestCLI(t *testing.T) { //nolint:funlen
 		wantContain []string
 		wantAbsent  []string
 	}{
+		{"version", []string{"-q", "--version"}, 0, []string{"zipcmt v"}, nil},
+		{"help", []string{"-h"}, 0, []string{"Usage:", "Output:", "Scanning:", "Saving:"}, nil},
+		{"no args", nil, 2, []string{"requires at least one directory"}, nil},
 		{
-			name:        "version",
-			args:        []string{"-q", "--version"},
-			wantCode:    0,
-			wantContain: []string{"zipcmt v"},
+			"default",
+			[]string{"testdata"},
+			0,
+			[]string{"Scanned 16 archives", "5 unique comments", "example test comment"},
+			nil,
+		},
+		{"all", []string{"-all", "testdata"}, 0, []string{"Scanned 16 archives", "13 comments"}, nil},
+		{"norecursive", []string{"-norecursive", "testdata"}, 0, []string{"Scanned 2 archives", "1 unique comment"}, nil},
+		{"quiet", []string{"-quiet", "testdata"}, 0, []string{"example test comment"}, []string{"Scanned"}},
+		{
+			"noprint",
+			[]string{"-noprint", "testdata"},
+			0,
+			[]string{"Scanned 16 archives"},
+			[]string{"example test comment"},
+		},
+		{"raw", []string{"-raw", "testdata"}, 0, []string{"example test comment"}, nil},
+		{"lha", []string{"testdata/lha"}, 0, []string{"Scanned 2 archives", "ジップコメント"}, nil},
+		{"zoo", []string{"testdata/zoo"}, 0, []string{"Scanned 2 archives", "defacto2.net"}, nil},
+		{"arj", []string{"testdata/arj"}, 0, []string{"Scanned 2 archives", "defacto2.net"}, nil},
+		{"rar", []string{"testdata/rar"}, 0, []string{"Scanned 3 archives", "1 unique comment", "defacto2.net"}, nil},
+		{"scan zoo", []string{"-scan=zoo", "testdata"}, 0, []string{"Scanned 2 archives", "defacto2.net"}, nil},
+		{"scan lha,zoo", []string{"-scan=lha,zoo", "testdata"}, 0, []string{"Scanned 4 archives"}, nil},
+		{
+			"scan bad",
+			[]string{"-scan=ace", "testdata"},
+			0,
+			[]string{"unsupported archive type", "Scanned 0 archives"},
+			nil,
 		},
 		{
-			name:        "help",
-			args:        []string{"-h"},
-			wantCode:    0,
-			wantContain: []string{"Usage:", "Output:", "Scanning:", "Saving:"},
-		},
-		{
-			name:        "no args",
-			args:        nil,
-			wantCode:    2,
-			wantContain: []string{"requires at least one directory"},
-		},
-		{
-			name:        "default",
-			args:        []string{"testdata"},
-			wantCode:    0,
-			wantContain: []string{"Scanned 4 zip archives", "1 unique comment", "example test comment"},
-		},
-		{
-			name:        "all",
-			args:        []string{"-all", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"Scanned 4 zip archives", "2 comments"},
-		},
-		{
-			name:        "norecursive",
-			args:        []string{"-norecursive", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"Scanned 2 zip archives", "1 unique comment"},
-		},
-		{
-			name:        "quiet",
-			args:        []string{"-quiet", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"example test comment"},
-			wantAbsent:  []string{"Scanned"},
-		},
-		{
-			name:        "noprint",
-			args:        []string{"-noprint", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"Scanned 4 zip archives"},
-			wantAbsent:  []string{"example test comment"},
-		},
-		{
-			name:        "raw",
-			args:        []string{"-raw", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"example test comment"},
-		},
-		{
-			name:        "bad save",
-			args:        []string{"-save=/no/such/directory", "testdata"},
-			wantCode:    0,
-			wantContain: []string{"export directory cannot be found", "Scanned 0 zip archives"},
+			"bad save",
+			[]string{"-save=/no/such/directory", "testdata"},
+			0,
+			[]string{"export directory cannot be found", "Scanned 0 archives"},
+			nil,
 		},
 	}
 
@@ -141,28 +117,28 @@ func TestCLI(t *testing.T) { //nolint:funlen
 			}
 		})
 	}
+}
 
-	t.Run("save", func(t *testing.T) {
-		t.Parallel()
+func TestCLISave(t *testing.T) {
+	t.Parallel()
 
-		saveDir := t.TempDir()
-		out, code := runCLI(t, bin, "-noprint", "-save="+saveDir, "testdata")
-		if code != 0 {
-			t.Fatalf("exit code = %d, want 0\noutput:\n%s", code, out)
-		}
-		saved := filepath.Join(saveDir, "test-with-comment-zipcomment.txt")
-		info, err := os.Stat(saved)
-		if err != nil {
-			t.Fatalf("saved file missing: %v", err)
-		}
-		if info.Size() == 0 {
-			t.Errorf("saved file is empty")
-		}
+	bin := buildCLI(t)
+	saveDir := t.TempDir()
+	out, code := runCLI(t, bin, "-noprint", "-save="+saveDir, "testdata")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0\noutput:\n%s", code, out)
+	}
+	saved := filepath.Join(saveDir, "test-with-comment-zipcomment.txt")
+	info, err := os.Stat(saved)
+	if err != nil {
+		t.Fatalf("saved file missing: %v", err)
+	}
+	if info.Size() == 0 {
+		t.Errorf("saved file is empty")
+	}
 
-		// Re-run with overwrite and now.
-		out, code = runCLI(t, bin, "-noprint", "-overwrite", "-now", "-save="+saveDir, "testdata")
-		if code != 0 {
-			t.Fatalf("overwrite exit code = %d, want 0\noutput:\n%s", code, out)
-		}
-	})
+	out, code = runCLI(t, bin, "-noprint", "-overwrite", "-now", "-save="+saveDir, "testdata")
+	if code != 0 {
+		t.Fatalf("overwrite exit code = %d, want 0\noutput:\n%s", code, out)
+	}
 }

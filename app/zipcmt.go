@@ -5,6 +5,7 @@ package app
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -12,15 +13,23 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/bengarrett/retrotxtgo/byter"
 	"github.com/bengarrett/sauce"
+	"github.com/bengarrett/zipcmt/internal/arj"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
+	"github.com/bengarrett/zipcmt/internal/lha"
+	"github.com/bengarrett/zipcmt/internal/rar"
+	"github.com/bengarrett/zipcmt/internal/zoo"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/gookit/color"
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/japanese"
 )
 
 // Config zipcmt to walk one or more directories.
@@ -29,6 +38,7 @@ type Config struct {
 
 	Dirs      []string // Dirs are the directory paths to walk.
 	SaveName  string   // SaveName is an optional directory path to save any found comments as uniquely named text files.
+	Scan      string   // Scan limits scanning to specific comma-separated archive types (zip, lha, zoo).
 	Dupes     bool     // Dupes shows all comments, including duplicates found in multiple zips.
 	Export    bool     // Export the comments as text files stored alongside the source zip files.
 	Log       bool     // Log creates a logfile for debugging.
@@ -46,13 +56,14 @@ type Config struct {
 }
 
 type internal struct {
-	test    bool
-	log     string
-	names   uint
-	saved   int
-	exports cmnt.Export
-	hashes  hash
-	timer   time.Time
+	test     bool
+	log      string
+	names    uint
+	saved    int
+	exports  cmnt.Export
+	hashes   hash
+	scanExts map[string]bool
+	timer    time.Time
 }
 
 // SetLog sets the full path to a new log file with a name based on the current date and time.
@@ -99,20 +110,34 @@ var (
 	ErrPath     = errors.New("directory path cannot be found or points to a file")
 	ErrPerm     = errors.New("directory access is blocked due to its permissions")
 	ErrRead     = errors.New("skip named zip file due to read error")
+	ErrScan     = errors.New("unsupported archive type")
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named zip file and return the zip comment.
+// Read the named archive (.zip, .arj, .lha, .lzh, .rar, .zoo) and return its comment.
 // The Raw config will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 func Read(name string, raw bool) (string, error) {
-	r, err := zip.OpenReader(name)
+	cmmt, err := readRaw(name)
 	if err != nil {
 		return "", ErrRead
 	}
-	defer r.Close()
 
-	cmmt := r.Comment
+	return decodeRaw(cmmt, raw)
+}
+
+// ReadBytes reads an archive comment from an in-memory byte slice (useful for WASM).
+// The archive format is selected by the file extension of name.
+func ReadBytes(name string, data []byte, raw bool) (string, error) {
+	cmmt, err := readRawBytes(name, data)
+	if err != nil {
+		return "", ErrRead
+	}
+
+	return decodeRaw(cmmt, raw)
+}
+
+func decodeRaw(cmmt string, raw bool) (string, error) {
 	if cmmt == "" {
 		return "", nil
 	}
@@ -135,12 +160,141 @@ func Read(name string, raw bool) (string, error) {
 		cmmt = string(sauce.Trim(p))
 	}
 
+	if hasHighBytes(cmmt) && utf8.ValidString(cmmt) {
+		return cmmt, nil
+	}
+
+	if decoded := tryShiftJIS([]byte(cmmt)); decoded != "" {
+		return decoded, nil
+	}
+
 	b, err := byter.Decode(charmap.CodePage437, cmmt)
 	if err != nil {
 		return "", fmt.Errorf("codepage 437 decoder: %w", err)
 	}
 
 	return string(b), nil
+}
+
+func readRawBytes(name string, data []byte) (string, error) {
+	br := bytes.NewReader(data)
+	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arj":
+		cmmt, err := arj.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read arj: %w", err)
+		}
+		return cmmt, nil
+	case ".lha", ".lzh":
+		cmmt, err := lha.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read lha: %w", err)
+		}
+		return cmmt, nil
+	case ".rar":
+		cmmt, err := rar.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read rar: %w", err)
+		}
+		return cmmt, nil
+	case ".zoo":
+		cmmt, err := zoo.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read zoo: %w", err)
+		}
+		return cmmt, nil
+	default:
+		r, err := zip.NewReader(br, int64(len(data)))
+		if err != nil {
+			return "", fmt.Errorf("open zip: %w", err)
+		}
+
+		return r.Comment, nil
+	}
+}
+
+func readRaw(name string) (string, error) {
+	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arj":
+		cmmt, err := arj.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read arj: %w", err)
+		}
+		return cmmt, nil
+	case ".lha", ".lzh":
+		cmmt, err := lha.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read lha: %w", err)
+		}
+		return cmmt, nil
+	case ".rar":
+		cmmt, err := rar.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read rar: %w", err)
+		}
+		return cmmt, nil
+	case ".zoo":
+		cmmt, err := zoo.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read zoo: %w", err)
+		}
+		return cmmt, nil
+	default:
+		r, err := zip.OpenReader(name)
+		if err != nil {
+			return "", fmt.Errorf("open zip: %w", err)
+		}
+		defer r.Close()
+
+		return r.Comment, nil
+	}
+}
+
+func hasHighBytes(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return true
+		}
+	}
+
+	return false
+}
+
+// tryShiftJIS decodes b as Shift-JIS if it is valid Shift-JIS containing
+// Hiragana, full-width Katakana, or CJK runes (avoiding false positives on
+// CP437 box-drawing bytes that overlap half-width katakana 0xA1..0xDF).
+func tryShiftJIS(b []byte) string {
+	const (
+		katakanaStart = 0x30A0
+		katakanaEnd   = 0x30FF
+	)
+
+	hasHigh := false
+	for _, c := range b {
+		if c >= utf8.RuneSelf {
+			hasHigh = true
+			break
+		}
+	}
+	if !hasHigh {
+		return ""
+	}
+
+	decoded, err := japanese.ShiftJIS.NewDecoder().Bytes(b)
+	if err != nil {
+		return ""
+	}
+
+	for _, r := range string(decoded) {
+		if r == utf8.RuneError {
+			return ""
+		}
+		if unicode.In(r, unicode.Hiragana, unicode.Han) || (r >= katakanaStart && r <= katakanaEnd) {
+			return string(decoded)
+		}
+	}
+
+	return ""
 }
 
 // WalkDirs walks the directories provided by the Arg slice for zip archives to extract any found comments.
@@ -186,7 +340,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 
 			return nil
 		}
-		if !cmnt.ExtValid(d.Name()) {
+		if !c.validExt(d.Name()) {
 			return nil
 		}
 		// if flag is set, skip non-regular files such as symlinks
@@ -197,7 +351,7 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 		c.Zips++
 		if !c.test && !c.Print && !c.Quiet {
 			fmt.Fprint(os.Stdout, "\r", color.Secondary.Sprint("Scanned "),
-				color.Primary.Sprintf("%d zip archives", c.Zips))
+				color.Primary.Sprintf("%d archives", c.Zips))
 		}
 		// read zip file comment
 		cmmt, err := Read(path, c.Raw)
@@ -266,8 +420,14 @@ func walkErrs(root string, err error) error {
 	return nil
 }
 
-// Clean the syntax and check the usability of the SaveName directory path.
+// Clean the syntax and check the usability of the SaveName directory path and Scan filter.
 func (c *Config) Clean() error {
+	exts, err := parseScan(c.Scan)
+	if err != nil {
+		return err
+	}
+	c.scanExts = exts
+
 	const format = "%s: export %w"
 	name := c.SaveName
 	if name == "" {
@@ -311,7 +471,7 @@ func (c *Config) Separator(name string) string {
 		return ""
 	}
 
-	const fileID = 45
+	width := separatorWidth()
 	const pointer = " \u2500\u2500 "
 	dir, err := os.UserHomeDir()
 	if err == nil {
@@ -321,12 +481,31 @@ func (c *Config) Separator(name string) string {
 		}
 	}
 
-	l := len(pointer) + len(name)
-	if l >= fileID {
-		return fmt.Sprintf("%s%s\n", pointer, name)
+	l := utf8.RuneCountInString(pointer) + utf8.RuneCountInString(name)
+	if l >= width {
+		return fmt.Sprintf("\n%s%s\n", color.Secondary.Sprint(pointer), name)
 	}
 
-	return fmt.Sprintf("\n%s%s %s\u2510\n", pointer, name, strings.Repeat("\u2500", fileID-l))
+	rule := strings.Repeat("\u2500", width-l) + "\u2510"
+	return fmt.Sprintf("\n%s%s %s\n", color.Secondary.Sprint(pointer), name, color.Secondary.Sprint(rule))
+}
+
+func separatorWidth() int {
+	const (
+		defaultWidth = 78
+		margin       = 2
+	)
+	if w := termWidth(); w > margin {
+		return min(w-margin, defaultWidth)
+	}
+	if cols := os.Getenv("COLUMNS"); cols != "" {
+		w, err := strconv.Atoi(cols)
+		if err == nil && w > margin {
+			return min(w-margin, defaultWidth)
+		}
+	}
+
+	return defaultWidth
 }
 
 // Status summarizes the zip files scan.
@@ -359,7 +538,7 @@ func (c *Config) Status() string {
 		s = "\r"
 	}
 	s += color.Secondary.Sprint("Scanned ") +
-		color.Primary.Sprintf("%d zip %s", c.Zips, a)
+		color.Primary.Sprintf("%d %s", c.Zips, a)
 	if c.SaveName != "" && c.saved != c.Cmmts {
 		s += color.Secondary.Sprint(", saved ") +
 			color.Primary.Sprintf("%d text files", c.saved)
@@ -382,6 +561,51 @@ func (c *Config) init() {
 	if c.hashes == nil {
 		c.hashes = make(hash)
 	}
+	if c.scanExts == nil && c.Scan != "" {
+		exts, err := parseScan(c.Scan)
+		if err == nil {
+			c.scanExts = exts
+		}
+	}
+}
+
+func (c *Config) validExt(name string) bool {
+	if len(c.scanExts) == 0 {
+		return cmnt.ExtValid(name)
+	}
+
+	return c.scanExts[filepath.Ext(strings.ToLower(name))]
+}
+
+func parseScan(s string) (map[string]bool, error) {
+	exts := make(map[string]bool)
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" || strings.EqualFold(trimmed, "all") {
+		return exts, nil
+	}
+
+	for part := range strings.SplitSeq(trimmed, ",") {
+		key := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(part)), ".")
+		switch key {
+		case "":
+			continue
+		case "zip":
+			exts[".zip"] = true
+		case "arj":
+			exts[".arj"] = true
+		case "lha", "lzh":
+			exts[".lha"] = true
+			exts[".lzh"] = true
+		case "rar":
+			exts[".rar"] = true
+		case "zoo":
+			exts[".zoo"] = true
+		default:
+			return nil, fmt.Errorf("%w: %s", ErrScan, part)
+		}
+	}
+
+	return exts, nil
 }
 
 // lastMod preserves the zip file's last modification date.

@@ -2,14 +2,15 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/bengarrett/zipcmt.svg)](https://pkg.go.dev/github.com/bengarrett/zipcmt)
 
-Zipcmt is a super-fast batch zip file comment viewer and extractor.
+Zipcmt is a super-fast batch archive comment viewer and extractor.
 
-- Using a modern PC with the zip files stored on a solid-state drive, zipcmt handles many thousands of archives per second.
-- Comments convert to Unicode text for easy viewing, editing, or web hosting.<br>
-  <small>* comments can also be left as-is in their original CP437 or ISO-8859 text encoding.</small>
+- Support for ZIP, ARJ, LHA/LZH, RAR, and ZOO archives.
+- On modern hardware zipcmt handles many thousands of archives per second.
+- Comments convert to Unicode text for easy viewing or web hosting.
+- Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
 - Rarely see duplicate comments to avoid those annoying lists of identical site adverts.
-- Transfer the source zip file's last modification date over to any saved comments.
-- Tailored to both Windows and POSIX terminal platforms.
+- Copy the source archive, file last modification dates over to the saved comments.
+- Tailored for all terminal platforms.
 
 ## Downloads
 
@@ -40,7 +41,7 @@ $ zipcmt testdata/
 #  ── testdata/test-with-comment.zip ───────┐
 #    This is an example test comment for zipcmt.
 #
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 ```
 
 #### Only print the comments
@@ -58,7 +59,7 @@ Linux, Apple...
 ```sh
 $ zipcmt --noprint --save=~ testdata/
 
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 
 $ cat ~/test-with-comment-zipcomment.txt
 
@@ -70,7 +71,7 @@ Windows PowerShell
 ```powershell
 PS> zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\testdata\
 
-# Scanned 4 zip archives and found 1 unique comment
+# Scanned 4 archives and found 1 unique comment
 
 PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 
@@ -86,3 +87,11 @@ PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 Reddit user [Iron_Slug](https://www.reddit.com/user/Iron_Slug/) in [r/bbs](https://www.reddit.com/r/bbs/) created a [huge online collection of BBS ads](https://www.ipingthereforeiam.com/bbs/gallery/zip/), many of which were captured using zipcmt.
 
 The website Defacto2 has [a large collection of uncurated BBS ads](https://defacto2.net/f/b428b6e) also captured using zipcmt.
+
+## Limitations
+
+The following archives with comments are not supported:
+
+- RAR v3 and RAR v4 as the comments were often compressed in the archive.
+- ACE archives compress comments using an undocumented codec.
+- ZOO v1 only supports per-file comments.
