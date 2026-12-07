@@ -1,6 +1,7 @@
 const statusEl = document.getElementById('status');
 const listEl = document.getElementById('list');
 const previewTitle = document.getElementById('previewTitle');
+const previewMeta = document.getElementById('previewMeta');
 const previewBody = document.getElementById('previewBody');
 const copyBtn = document.getElementById('copyBtn');
 const saveBtn = document.getElementById('saveBtn');
@@ -101,6 +102,8 @@ async function scanFiles(files) {
     results.push({
       path,
       ext: ext.slice(1).toUpperCase(),
+      size: file.size,
+      lastModified: file.lastModified,
       comment: res.comment,
     });
   }
@@ -130,11 +133,38 @@ function renderList() {
   });
 }
 
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let n = bytes / 1024;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n.toFixed(1)} ${units[i]}`;
+}
+
 function selectItem(idx) {
   if (idx < 0 || idx >= results.length) return;
   selected = idx;
   const item = results[idx];
   previewTitle.textContent = item.path;
+
+  const cmtBytes = new TextEncoder().encode(item.comment).length;
+  const lines = item.comment.split(/\r?\n/).length;
+  const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
+  const hasANSI = /\x1b\[[0-9;]*m/.test(item.comment);
+  const parts = [
+    `Format: ${item.ext}`,
+    `Archive: ${formatBytes(item.size)}`,
+    `Modified: ${mod}`,
+    `Comment: ${formatBytes(cmtBytes)} (${lines} ${lines === 1 ? 'line' : 'lines'})`,
+  ];
+  if (hasANSI) parts.push('ANSI');
+  previewMeta.textContent = parts.join('  |  ');
+  previewMeta.hidden = false;
+
   previewBody.innerHTML = ansiToHTML(item.comment);
   copyBtn.disabled = false;
   saveBtn.disabled = false;
@@ -145,6 +175,8 @@ function selectItem(idx) {
 
 function clearPreview() {
   previewTitle.textContent = 'No archive selected';
+  previewMeta.textContent = '';
+  previewMeta.hidden = true;
   previewBody.textContent = defaultLogo;
   copyBtn.disabled = true;
   saveBtn.disabled = true;
@@ -181,7 +213,7 @@ function escapeHTML(s) {
 }
 
 function ansiToHTML(text) {
-  const re = /\x1b\[([0-9;]*)m/g;
+  const re = /\x1b\[([0-9;?]*)([A-Za-z])/g;
   let out = '',
     last = 0,
     fg = '',
@@ -202,7 +234,15 @@ function ansiToHTML(text) {
   while ((m = re.exec(text)) !== null) {
     out += span(text.slice(last, m.index));
     last = re.lastIndex;
-    const codes = m[1] ? m[1].split(';').map(Number) : [0];
+    const params = m[1];
+    const cmd = m[2];
+    if (cmd === 'C') {
+      const n = parseInt(params, 10) || 1;
+      out += span(' '.repeat(Math.min(n, 200)));
+      continue;
+    }
+    if (cmd !== 'm') continue;
+    const codes = params ? params.split(';').map(Number) : [0];
     for (const c of codes) {
       if (c === 0) {
         fg = '';
