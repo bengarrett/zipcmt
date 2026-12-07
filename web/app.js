@@ -10,6 +10,20 @@ const fileInput = document.getElementById('fileInput');
 const folderInput = document.getElementById('folderInput');
 const dropZone = document.getElementById('dropZone');
 
+const defaultLogo = `     ____________________________________________________________________
+
+                       __________________
+      - - -  -- - -   /_    /____ /  . \\_\\ -  ---  - -    -  - --  -
+     -  ---  - -   - /   __/     /   __/__\\_____________  
+         ___________/\\____/_____/___/     /     \\___  _/\\
+                    \\/    \\     \\  /   --/ /  / //   /\\\\ \\____________
+                     \\_____\\_____\\/\\____/_/__/_//___/  \\\\/
+                                  \\/    \\ \\  \\ \\\\   \\  /  -  -  ---- -  -
+         -  -- --- - -   -- -   -- \\_____\\_\\__\\_\\\\sen\\/ -  - ---- - - --
+
+     ____________________________________________________________________
+                    -   z  i  p    c  o  m  m  e  n  t   -`;
+
 let lastFiles = [];
 let results = [];
 let selected = -1;
@@ -131,10 +145,12 @@ function selectItem(idx) {
 
 function clearPreview() {
   previewTitle.textContent = 'No archive selected';
-  previewBody.textContent = '';
+  previewBody.textContent = defaultLogo;
   copyBtn.disabled = true;
   saveBtn.disabled = true;
 }
+
+clearPreview();
 
 const ansiColors = [
   '#000',

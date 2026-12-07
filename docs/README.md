@@ -14,7 +14,7 @@ Zipcmt is a super-fast batch archive comment viewer and extractor.
 
 ## Downloads
 
-Zipcmt is a portable app for most platforms with no installation requirement.
+Zipcmt is a portable app for most platforms with no installation requirement. [You can also try in your browser](https://bengarrett.github.io/zipcmt/).
 
 ### [Download the latest release](https://github.com/bengarrett/zipcmt/releases/latest/)
 
@@ -50,6 +50,14 @@ $ zipcmt testdata/
 $ zipcmt --quiet testdata/
 
 #   This is an example test comment for zipcmt.
+```
+
+#### Scan specific archive formats
+
+```sh
+$ zipcmt --scan=lha,zoo testdata/
+
+# Scanned 4 archives and found 4 unique comments
 ```
 
 #### Scan and save the comments
