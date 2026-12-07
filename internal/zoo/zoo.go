@@ -12,6 +12,8 @@ import (
 	"os"
 )
 
+var ErrInvalid = errors.New("zoo: invalid archive")
+
 const (
 	// Base ZOO archive header layout (versions 1.x and 2.x).
 	baseHdrLen = 34         // minimum archive header length (bytes 0..33)
@@ -31,8 +33,6 @@ const (
 	cmtLenOff  = 5  // start offset of cmt_len within ext tail
 	cmtLenEnd  = 7  // end offset of cmt_len within ext tail
 )
-
-var ErrInvalid = errors.New("invalid zoo archive")
 
 // ReadFile opens the named ZOO file and returns its embedded archive comment.
 func ReadFile(name string) (string, error) {

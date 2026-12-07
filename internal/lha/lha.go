@@ -14,6 +14,8 @@ import (
 	"strings"
 )
 
+var ErrInvalid = errors.New("lha: invalid archive")
+
 const (
 	// Common header prefix layout (levels 0-3).
 	minHdrLen   = 21 // common header prefix length through the level byte
@@ -44,8 +46,6 @@ const (
 	ext32Tail  = 4         // trailing 32-bit next-header size field in level 3
 	maxExtSize = 64 * 1024 // safety cap on a single extended header size (64 KiB)
 )
-
-var ErrInvalid = errors.New("invalid lha archive")
 
 // ReadFile opens the named LHA/LZH file and returns any embedded comments.
 func ReadFile(name string) (string, error) {

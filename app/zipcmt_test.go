@@ -18,6 +18,11 @@ import (
 
 var testdata = filepath.Join("..", "testdata")
 
+func TestMain(m *testing.M) {
+	color.Enable = false
+	os.Exit(m.Run())
+}
+
 func testf(t *testing.T, name string) string {
 	t.Helper()
 
@@ -163,7 +168,6 @@ func TestConfig_separator(t *testing.T) {
 
 func TestConfig_Status(t *testing.T) {
 	t.Parallel()
-	color.Enable = false
 	type fields struct {
 		SaveName  string
 		Export    bool
