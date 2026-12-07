@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>zipcmt - Archive Comment Viewer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>zipcmt</h1>
+        <p>
+          Client-side archive comment viewer supporting ZIP, ARJ, LHA/LZH, RAR,
+          and ZOO!
+        </p>
+        <p>
+          This app uses WASM, it runs in your browser and
+          <strong>all uploads files remain local</strong>. Zipcmt is
+          <a href="https://github.com/bengarrett/zipcmt"
+            >also avaliable as a terminal app and a Go package</a
+          >.
+        </p>
+      </div>
+      <div class="status" id="status">Loading WASM...</div>
+    </header>
+
+    <section class="controls">
+      <div class="drop-zone" id="dropZone">
+        <button type="button" id="pickFiles" disabled>Select Files</button>
+        <button type="button" id="pickFolder" disabled>Select Folder</button>
+        <span style="color: var(--muted); font-size: 0.82rem"
+          >all files never leave your browser</span
+        >
+        <input
+          type="file"
+          id="fileInput"
+          multiple
+          accept=".zip,.arj,.lha,.lzh,.rar,.zoo"
+        />
+        <input type="file" id="folderInput" webkitdirectory multiple />
+      </div>
+
+      <div class="options">
+        <label><input type="checkbox" id="optDupes" /> Show duplicates</label>
+        <label><input type="checkbox" id="optRaw" /> Raw</label>
+        <label
+          ><input type="checkbox" class="fmt" value="zip" checked /> ZIP</label
+        >
+        <label
+          ><input type="checkbox" class="fmt" value="arj" checked /> ARJ</label
+        >
+        <label
+          ><input type="checkbox" class="fmt" value="lha" checked /> LHA</label
+        >
+        <label
+          ><input type="checkbox" class="fmt" value="rar" checked /> RAR</label
+        >
+        <label
+          ><input type="checkbox" class="fmt" value="zoo" checked /> ZOO</label
+        >
+        <button type="button" id="clearBtn">Clear</button>
+      </div>
+    </section>
+
+    <main>
+      <aside class="sidebar" id="list" aria-label="Archives with comments">
+        <div class="empty">No comments loaded yet.</div>
+      </aside>
+      <section class="preview">
+        <div class="preview-bar">
+          <span class="preview-title" id="previewTitle"
+            >No archive selected</span
+          >
+          <div class="preview-actions">
+            <button type="button" id="copyBtn" disabled>Copy</button>
+            <button type="button" id="saveBtn" disabled>Download .txt</button>
+          </div>
+        </div>
+        <pre class="terminal" id="previewBody"></pre>
+      </section>
+    </main>
+
+    <script src="wasm_exec.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
