@@ -157,6 +157,8 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+  text-align: left;
   font-family: ui-monospace, monospace;
   font-size: 0.82rem;
 }

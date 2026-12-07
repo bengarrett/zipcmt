@@ -148,6 +148,8 @@ async function scanFiles(files) {
       path,
       ext: ext.slice(1).toUpperCase(),
       size: file.size,
+      cmtBytes: new TextEncoder().encode(res.comment).length,
+      lines: res.comment.split(/\r?\n/).length,
       lastModified: file.lastModified,
       file,
       comment: res.comment,
@@ -174,7 +176,8 @@ function renderList() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'item' + (idx === selected ? ' active' : '');
-    btn.innerHTML = `<span class="item-name"></span><span class="badge">${item.ext}</span>`;
+    const badge = String(Math.min(item.lines, 99)).padStart(2, '0');
+    btn.innerHTML = `<span class="item-name"></span><span class="badge">${badge}</span>`;
     btn.querySelector('.item-name').textContent = item.path;
     btn.addEventListener('click', () => selectItem(idx));
     listEl.appendChild(btn);
@@ -222,8 +225,8 @@ function selectItem(idx) {
   const item = results[idx];
   previewTitle.textContent = item.path;
 
-  const cmtBytes = new TextEncoder().encode(item.comment).length;
-  const lines = item.comment.split(/\r?\n/).length;
+  const cmtBytes = item.cmtBytes;
+  const lines = item.lines;
   const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
   const hasANSI = /\x1b\[[0-9;]*m/.test(item.comment);
   const parts = [
