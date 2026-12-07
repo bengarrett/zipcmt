@@ -478,6 +478,46 @@ func TestReadLHA(t *testing.T) {
 	}
 }
 
+func TestReadBytes(t *testing.T) {
+	t.Parallel()
+
+	files := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"zip", filepath.Join("..", "testdata", "test-with-comment.zip"), "example test comment"},
+		{"lha", filepath.Join("..", "testdata", "lha", "japanese.lzh"), "ジップコメント"},
+		{"arj", filepath.Join("..", "testdata", "arj", "defacto2-txt.arj"), "defacto2.net"},
+		{"rar", filepath.Join("..", "testdata", "rar", "rar5.rar"), "defacto2.net"},
+		{"zoo", filepath.Join("..", "testdata", "zoo", "defacto2-txt.zoo"), "defacto2.net"},
+	}
+
+	for _, tt := range files {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			root, err := os.OpenRoot(filepath.Dir(tt.path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+
+			data, err := root.ReadFile(filepath.Base(tt.path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := app.ReadBytes(tt.path, data, false)
+			if err != nil {
+				t.Fatalf("ReadBytes() error = %v", err)
+			}
+			if !strings.Contains(got, tt.want) {
+				t.Errorf("ReadBytes() = %q, want substring %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func Test_Read(t *testing.T) {
 	t.Parallel()
 	type fields struct {

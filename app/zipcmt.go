@@ -5,6 +5,7 @@ package app
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -121,6 +122,22 @@ func Read(name string, raw bool) (string, error) {
 	if err != nil {
 		return "", ErrRead
 	}
+
+	return decodeRaw(cmmt, raw)
+}
+
+// ReadBytes reads an archive comment from an in-memory byte slice (useful for WASM).
+// The archive format is selected by the file extension of name.
+func ReadBytes(name string, data []byte, raw bool) (string, error) {
+	cmmt, err := readRawBytes(name, data)
+	if err != nil {
+		return "", ErrRead
+	}
+
+	return decodeRaw(cmmt, raw)
+}
+
+func decodeRaw(cmmt string, raw bool) (string, error) {
 	if cmmt == "" {
 		return "", nil
 	}
@@ -157,6 +174,43 @@ func Read(name string, raw bool) (string, error) {
 	}
 
 	return string(b), nil
+}
+
+func readRawBytes(name string, data []byte) (string, error) {
+	br := bytes.NewReader(data)
+	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arj":
+		cmmt, err := arj.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read arj: %w", err)
+		}
+		return cmmt, nil
+	case ".lha", ".lzh":
+		cmmt, err := lha.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read lha: %w", err)
+		}
+		return cmmt, nil
+	case ".rar":
+		cmmt, err := rar.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read rar: %w", err)
+		}
+		return cmmt, nil
+	case ".zoo":
+		cmmt, err := zoo.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read zoo: %w", err)
+		}
+		return cmmt, nil
+	default:
+		r, err := zip.NewReader(br, int64(len(data)))
+		if err != nil {
+			return "", fmt.Errorf("open zip: %w", err)
+		}
+
+		return r.Comment, nil
+	}
 }
 
 func readRaw(name string) (string, error) {
