@@ -48,7 +48,7 @@ linters:
       - third_party$
       - builtin$
       - examples$
-      - ^example_.*\.go$
+      - example_.*\.go$
 formatters:
   enable:
     - gci

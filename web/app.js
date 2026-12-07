@@ -76,6 +76,9 @@ function allowedExts() {
     if (cb.value === 'lha') {
       exts.add('.lha');
       exts.add('.lzh');
+    } else if (cb.value === 'arc') {
+      exts.add('.arc');
+      exts.add('.pak');
     } else {
       exts.add('.' + cb.value);
     }

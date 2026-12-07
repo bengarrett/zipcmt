@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main_test
+package app_test
 
 // © Ben Garrett https://github.com/bengarrett/zipcmt
 
@@ -14,13 +14,13 @@ import (
 
 func ExampleConfig_Clean() {
 	c := app.Config{
-		SaveName: "testdata///.",
+		SaveName: "../testdata///.",
 	}
 	if err := c.Clean(); err != nil {
 		log.Fatalln(err)
 	}
 	fmt.Fprint(os.Stdout, c.SaveName)
-	// Output: testdata
+	// Output: ../testdata
 }
 
 func ExampleConfig_WalkDir() {
@@ -28,10 +28,10 @@ func ExampleConfig_WalkDir() {
 		Print: true,
 		Dupes: true,
 	}
-	if err := c.WalkDir("testdata/subdir"); err != nil {
+	if err := c.WalkDir("../testdata/subdir"); err != nil {
 		log.Panicln(err)
 	}
 	// Output:
-	// ── testdata/subdir/test-with-comment.zip ─────────────────────────────────────┐
+	// ── ../testdata/subdir/test-with-comment.zip ──────────────────────────────────┐
 	//    This is an example test comment for zipcmmt.[0m
 }

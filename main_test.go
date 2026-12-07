@@ -1,7 +1,9 @@
 package main_test
 
 import (
+	"encoding/binary"
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -140,5 +142,53 @@ func TestCLISave(t *testing.T) {
 	out, code = runCLI(t, bin, "-noprint", "-overwrite", "-now", "-save="+saveDir, "testdata")
 	if code != 0 {
 		t.Fatalf("overwrite exit code = %d, want 0\noutput:\n%s", code, out)
+	}
+}
+
+func TestCLIArc(t *testing.T) {
+	t.Parallel()
+
+	bin := buildCLI(t)
+	dir := t.TempDir()
+
+	const (
+		headerMark  = 0x1A
+		methodEOF   = 0
+		methodInfo  = 20
+		subtypeCmt  = 0
+		infoLenSize = 2
+		filePerm    = 0o600
+	)
+	writeARC := func(filename, comment string) {
+		t.Helper()
+		recLen := 1 + len(comment)
+		if recLen < 0 || recLen > math.MaxUint16 {
+			t.Fatalf("comment too large: %d", recLen)
+			return
+		}
+		var lenBuf [infoLenSize]byte
+		binary.LittleEndian.PutUint16(lenBuf[:], uint16(recLen))
+		out := make([]byte, 0, infoLenSize+infoLenSize+recLen+infoLenSize)
+		out = append(out, headerMark, methodInfo)
+		out = append(out, lenBuf[:]...)
+		out = append(out, subtypeCmt)
+		out = append(out, comment...)
+		out = append(out, headerMark, methodEOF)
+		if err := os.WriteFile(filepath.Join(dir, filename), out, filePerm); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeARC("sample.arc", "hello from arc")
+	writeARC("sample.pak", "hello from pak")
+
+	out, code := runCLI(t, bin, "-scan=arc", dir)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0\noutput:\n%s", code, out)
+	}
+	for _, want := range []string{"Scanned 2 archives", "hello from arc", "hello from pak"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q\noutput:\n%s", want, out)
+		}
 	}
 }

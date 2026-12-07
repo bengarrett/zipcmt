@@ -21,6 +21,7 @@ import (
 
 	"github.com/bengarrett/retrotxtgo/byter"
 	"github.com/bengarrett/sauce"
+	"github.com/bengarrett/zipcmt/internal/arc"
 	"github.com/bengarrett/zipcmt/internal/arj"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
 	"github.com/bengarrett/zipcmt/internal/lha"
@@ -38,21 +39,19 @@ type Config struct {
 
 	Dirs      []string // Dirs are the directory paths to walk.
 	SaveName  string   // SaveName is an optional directory path to save any found comments as uniquely named text files.
-	Scan      string   // Scan limits scanning to specific comma-separated archive types (zip, lha, zoo).
+	Scan      string   // Scan limits scanning to specific comma-separated archive types (example: "zip,lha,zoo").
 	Dupes     bool     // Dupes shows all comments, including duplicates found in multiple zips.
 	Export    bool     // Export the comments as text files stored alongside the source zip files.
 	Log       bool     // Log creates a logfile for debugging.
 	Overwrite bool     // Overwrite any previously exported comment text files.
-	// Now ignores the zip file's last modification date,
-	// which is otherwise applied to the comment text file.
-	Now     bool
-	NoWalk  bool // NoWalk ignores all subdirectories while scanning for zip archives.
-	Raw     bool // Raw uses the original comment text encoding (CP437, ISO-8859...) instead of Unicode.
-	Regular bool // Regular files only.
-	Print   bool // Print found comments to stdout.
-	Quiet   bool // Quiet suppresses the scan activity feedback to stdout.
-	Zips    int  // Zips is the number of zip files scanned.
-	Cmmts   int  // Cmmts is the number of zip comments found.
+	Now       bool     // Now ignores the zip file last modification date.
+	NoWalk    bool     // NoWalk ignores all subdirectories while scanning for zip archives.
+	Raw       bool     // Raw uses the original comment text encoding instead of Unicode.
+	Regular   bool     // Regular files only.
+	Print     bool     // Print found comments to stdout.
+	Quiet     bool     // Quiet suppresses the scan activity feedback to stdout.
+	Zips      int      // Zips is the number of zip files scanned.
+	Cmmts     int      // Cmmts is the number of zip comments found.
 }
 
 type internal struct {
@@ -103,9 +102,10 @@ type (
 )
 
 var (
-	ErrFlag     = errors.New("this option is used after a directory, it must be placed before any directories are listed")
 	ErrDirExist = errors.New("directory does not exist")
+	ErrFlag     = errors.New("this option is used after a directory, it must be placed before any directories are listed")
 	ErrIsFile   = errors.New("directory is a file")
+	ErrLog      = errors.New("log name not set")
 	ErrMissing  = errors.New("directory cannot be found")
 	ErrPath     = errors.New("directory path cannot be found or points to a file")
 	ErrPerm     = errors.New("directory access is blocked due to its permissions")
@@ -114,9 +114,14 @@ var (
 	ErrValid    = errors.New("the operating system reports this directory is invalid")
 )
 
-// Read the named archive (.zip, .arj, .lha, .lzh, .rar, .zoo) and return its comment.
-// The Raw config will return the comment in its original legacy encoding.
+// Read the named archive and return its comment.
+// The raw bool will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
+//
+// Supported extensions: .zip, .arc, .arj, .lha, .lzh, .pak, .rar, and .zoo.
+//
+// For performance, archive types are matched by file extension only,
+// without magic-byte detection.
 func Read(name string, raw bool) (string, error) {
 	cmmt, err := readRaw(name)
 	if err != nil {
@@ -126,7 +131,8 @@ func Read(name string, raw bool) (string, error) {
 	return decodeRaw(cmmt, raw)
 }
 
-// ReadBytes reads an archive comment from an in-memory byte slice (useful for WASM).
+// ReadBytes reads an archive comment from an in-memory byte slice
+// and is used for WASM support.
 // The archive format is selected by the file extension of name.
 func ReadBytes(name string, data []byte, raw bool) (string, error) {
 	cmmt, err := readRawBytes(name, data)
@@ -183,6 +189,12 @@ func decodeRaw(cmmt string, raw bool) (string, error) {
 func readRawBytes(name string, data []byte) (string, error) {
 	br := bytes.NewReader(data)
 	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arc", ".pak":
+		cmmt, err := arc.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read arc: %w", err)
+		}
+		return cmmt, nil
 	case ".arj":
 		cmmt, err := arj.Read(br)
 		if err != nil {
@@ -219,6 +231,12 @@ func readRawBytes(name string, data []byte) (string, error) {
 
 func readRaw(name string) (string, error) {
 	switch filepath.Ext(strings.ToLower(name)) {
+	case ".arc", ".pak":
+		cmmt, err := arc.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read arc: %w", err)
+		}
+		return cmmt, nil
 	case ".arj":
 		cmmt, err := arj.ReadFile(name)
 		if err != nil {
@@ -604,6 +622,9 @@ func parseScan(s string) (map[string]bool, error) {
 			continue
 		case "zip":
 			exts[".zip"] = true
+		case "arc", "pak":
+			exts[".arc"] = true
+			exts[".pak"] = true
 		case "arj":
 			exts[".arj"] = true
 		case "lha", "lzh":

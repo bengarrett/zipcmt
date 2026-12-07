@@ -3,7 +3,6 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -17,8 +16,6 @@ import (
 	"github.com/gookit/color"
 	gap "github.com/muesli/go-app-paths"
 )
-
-var ErrLog = errors.New("log name not set")
 
 // Error saves the error to a new or existing log file.
 func (c *Config) Error(err error) {

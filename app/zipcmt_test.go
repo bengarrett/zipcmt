@@ -141,7 +141,11 @@ func TestConfig_separator(t *testing.T) {
 		want   string
 	}{
 		{"empty", fields{}, "", ""},
-		{"print", fields{Print: true}, "somefile.zip", "── somefile.zip ──────────────────────────────────────────────────────────────┐"},
+		{
+			"print",
+			fields{Print: true},
+			"somefile.zip", "── somefile.zip ──────────────────────────────────────────────────────────────┐",
+		},
 		{"quiet", fields{Print: true, Quiet: true}, "somefile.zip", ""},
 	}
 	for _, tt := range tests {

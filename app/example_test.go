@@ -1,4 +1,4 @@
-package main_test
+package app_test
 
 // © Ben Garrett https://github.com/bengarrett/zipcmt
 
@@ -9,16 +9,11 @@ import (
 	"path/filepath"
 
 	"github.com/bengarrett/zipcmt/app"
-	"github.com/gookit/color"
 )
-
-func init() {
-	color.Enable = false
-}
 
 func ExampleConfig() {
 	// print all comments found in the test directory
-	example := []string{"testdata"}
+	example := []string{"../testdata"}
 	a := app.Config{
 		Dirs:  example,
 		Dupes: true,
@@ -51,7 +46,7 @@ func ExampleConfig() {
 }
 
 func ExampleRead() {
-	s, err := app.Read(filepath.Join("testdata", "test-with-comment.zip"), false)
+	s, err := app.Read(filepath.Join("..", "testdata", "test-with-comment.zip"), false)
 	if err != nil {
 		log.Fatalln(err)
 	}
@@ -64,7 +59,7 @@ func ExampleRead() {
 func ExampleConfig_Status() {
 	c := app.Config{}
 	c.SetTest()
-	if err := c.WalkDir("testdata"); err != nil {
+	if err := c.WalkDir("../testdata"); err != nil {
 		log.Panicln(err)
 	}
 	fmt.Fprint(os.Stdout, c.Status())
@@ -73,7 +68,7 @@ func ExampleConfig_Status() {
 		Dupes: true,
 	}
 	c.SetTest()
-	if err := c.WalkDir("testdata"); err != nil {
+	if err := c.WalkDir("../testdata"); err != nil {
 		log.Panicln(err)
 	}
 	fmt.Fprint(os.Stdout, c.Status())
