@@ -21,7 +21,7 @@ Or grab the latest release for • [Windows](https://github.com/bengarrett/zipcm
 
 There is also a [legacy edition](https://github.com/bengarrett/zipcmt/releases/download/v1.3.10/zipcmt_Windows_Intel.zip) for use on Windows 7 and 8.
 
-## Windows Performance
+#### Windows Performance
 
 The out of the box performance on Windows is poor due to the default Defender Antivirus real-time protection.
 A scan of 10,000 zip files **should take one or two seconds**, but with the real-time protection active it **will take minutes**!
@@ -30,18 +30,14 @@ To fix this, either:
 - Temporarily disable **Virus & threat protection, Real-time protection** in Windows Security
 - [Create **Windows Security Exclusions**](https://support.microsoft.com/en-us/windows/add-an-exclusion-to-windows-security-811816c0-4dfd-af4a-47e4-c301afe13b26) for the folders to be scanned before running zipcmt
 
-## Usage
-
-![Usage screenshot on Windows](usage.png)
-
 ## Example usage
 
 #### Scan and print the comments
 
 ```sh
-$ zipcmt test/
+$ zipcmt testdata/
 
-#  ── test/test-with-comment.zip ───────────┐
+#  ── testdata/test-with-comment.zip ───────┐
 #    This is an example test comment for zipcmt.
 #
 # Scanned 4 zip archives and found 1 unique comment
@@ -50,7 +46,7 @@ $ zipcmt test/
 #### Only print the comments
 
 ```sh
-$ zipcmt --quiet test/
+$ zipcmt --quiet testdata/
 
 #   This is an example test comment for zipcmt.
 ```
@@ -60,7 +56,7 @@ $ zipcmt --quiet test/
 Linux, Apple...
 
 ```sh
-$ zipcmt --noprint --save=~ test/
+$ zipcmt --noprint --save=~ testdata/
 
 # Scanned 4 zip archives and found 1 unique comment
 
@@ -72,7 +68,7 @@ $ cat ~/test-with-comment-zipcomment.txt
 Windows PowerShell
 
 ```powershell
-PS> zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\test\
+PS> zipcmt.exe --noprint --save='C:\Users\Ben\Documents' .\testdata\
 
 # Scanned 4 zip archives and found 1 unique comment
 
@@ -80,6 +76,10 @@ PS> type 'C:\Users\Ben\Documents\test-with-comment-zipcomment.txt'
 
 #   This is an example test comment for zipcmt.
 ```
+
+## Usage
+
+![Usage screenshot on Windows](usage.jpg)
 
 ## Usages online
 
