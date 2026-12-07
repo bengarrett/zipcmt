@@ -3,6 +3,8 @@
 // Package rar reads uncompressed embedded archive comments from RAR 1.4,
 // RAR4 (1.5-4.x stored comments), and RAR5 (5.0+) archives without
 // decompressing file payloads.
+//
+//nolint:gochecknoglobals
 package rar
 
 import (
@@ -11,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 )
 
@@ -55,9 +58,9 @@ const (
 	r5CompMethod = 0x380  // compression method mask in compInfo (bits 7..9)
 )
 
-var (
-	ErrInvalid = errors.New("invalid rar archive")
+var ErrInvalid = errors.New("rar: invalid archive")
 
+var (
 	sig14 = []byte{0x52, 0x45, 0x7E, 0x5E}                         // RE~^
 	sig4  = []byte{0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00}       // Rar!\x1a\x07\x00
 	sig5  = []byte{0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00} // Rar!\x1a\x07\x01\x00
@@ -84,13 +87,13 @@ func Read(r io.ReadSeeker) (string, error) {
 
 	switch {
 	case n >= sigLen && bytes.Equal(sig[:sigLen], sig5):
-		return readRAR5(r)
+		return readRAR5(r), nil
 	case n >= sig4Len && bytes.Equal(sig[:sig4Len], sig4):
 		_, err = r.Seek(sig4Len, io.SeekStart)
 		if err != nil {
 			return "", fmt.Errorf("seek rar4: %w", err)
 		}
-		return readRAR4(r)
+		return readRAR4(r), nil
 	case bytes.Equal(sig[:sig14Len], sig14):
 		_, err = r.Seek(sig14Len, io.SeekStart)
 		if err != nil {
@@ -130,32 +133,26 @@ func readRAR14(r io.Reader) (string, error) {
 	return string(buf), nil
 }
 
-func readRAR4(r io.ReadSeeker) (string, error) {
+func readRAR4(r io.ReadSeeker) string {
 	for {
 		var base [r4BaseLen]byte
 		_, err := io.ReadFull(r, base[:])
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return "", nil
-			}
-			return "", nil
+			return ""
 		}
 
 		blkType := base[2]
 		flags := binary.LittleEndian.Uint16(base[3:5])
 		hdrSize := int64(binary.LittleEndian.Uint16(base[5:7]))
-		if hdrSize < r4BaseLen {
-			return "", ErrInvalid
-		}
-		if blkType == r4TypeEnd {
-			return "", nil
+		if hdrSize < r4BaseLen || blkType == r4TypeEnd {
+			return ""
 		}
 
 		extraLen := hdrSize - r4BaseLen
 		extra := make([]byte, extraLen)
 		_, err = io.ReadFull(r, extra)
 		if err != nil {
-			return "", nil
+			return ""
 		}
 
 		var dataSize int64
@@ -165,13 +162,13 @@ func readRAR4(r io.ReadSeeker) (string, error) {
 
 		cmmt, found := parseRAR4Block(r, blkType, extra, dataSize)
 		if found {
-			return cmmt, nil
+			return cmmt
 		}
 
 		if dataSize > 0 {
 			_, err = r.Seek(dataSize, io.SeekCurrent)
 			if err != nil {
-				return "", nil
+				return ""
 			}
 		}
 	}
@@ -214,34 +211,37 @@ func parseRAR4Block(r io.Reader, blkType byte, extra []byte, dataSize int64) (st
 	return "", false
 }
 
-func readRAR5(r io.ReadSeeker) (string, error) {
+func readRAR5(r io.ReadSeeker) string {
 	for {
 		var crcBuf [r5CRCLen]byte
 		_, err := io.ReadFull(r, crcBuf[:])
 		if err != nil {
-			return "", nil
+			return ""
 		}
 
 		hdrSize, err := readVint(r)
 		if err != nil || hdrSize == 0 || hdrSize > maxCmtSize {
-			return "", nil
+			return ""
 		}
 
 		hdrBuf := make([]byte, hdrSize)
 		_, err = io.ReadFull(r, hdrBuf)
 		if err != nil {
-			return "", nil
+			return ""
 		}
 
 		cmmt, dataSize, done := parseRAR5Header(r, hdrBuf)
 		if done {
-			return cmmt, nil
+			return cmmt
 		}
 
 		if dataSize > 0 {
+			if dataSize > math.MaxInt64 {
+				return ""
+			}
 			_, err = r.Seek(int64(dataSize), io.SeekCurrent)
 			if err != nil {
-				return "", nil
+				return ""
 			}
 		}
 	}
