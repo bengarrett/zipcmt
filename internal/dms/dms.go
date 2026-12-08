@@ -1,6 +1,6 @@
 // © Ben Garrett https://github.com/bengarrett/zipcmt
 
-// Package dms reads embedded banner comments (track 0xFFFF) from Amiga
+// Package dms reads embedded banner comments from Amiga
 // DMS (Disk Masher System) disk images without decompressing disk tracks.
 //
 //nolint:gochecknoglobals
@@ -34,13 +34,18 @@ const (
 	unpStart    = 10        // start offset of uint16 BE unpacked length
 	unpEnd      = 12        // end offset of unpacked length
 	modeIdx     = 13        // byte offset of compression mode
-	modeStore   = 0         // NOCOMP: stored uncompressed
-	modeRLE     = 1         // SIMPLE: 0x90 RLE compression
-	modeQuick   = 2         // QUICK: 256-byte window LZSS (+ optional RLE)
-	modeMedium  = 3         // MEDIUM: 16 KiB window LZSS (+ optional RLE)
 	rleEscape   = 0x90      // RLE escape byte
 	rleLong     = 0xFF      // RLE long-run marker (followed by val + uint16 BE count)
 	maxBanner   = 64 * 1024 // safety cap on decoded banner size (64 KiB)
+)
+
+type mode byte
+
+const (
+	modeStore  mode = iota // NOCOMP: stored uncompressed
+	modeRLE                // SIMPLE: 0x90 RLE compression
+	modeQuick              // QUICK: 256-byte window LZSS (+ optional RLE)
+	modeMedium             // MEDIUM: 16 KiB window LZSS (+ optional RLE)
 )
 
 var ErrInvalid = errors.New("dms: invalid archive")
@@ -59,6 +64,7 @@ func ReadFile(name string) (string, error) {
 }
 
 // Read extracts the embedded banner from track 0xFFFF of a DMS stream.
+//
 // Supports NOCOMP (0), SIMPLE (1), QUICK (2), and MEDIUM (3) banners;
 // DEEP and HEAVY banners (modes 4-6) are skipped cleanly.
 func Read(r io.Reader) (string, error) {
@@ -103,13 +109,13 @@ func readBannerTrack(r io.Reader) (string, error) {
 		return "", ErrInvalid
 	}
 
-	return decodeBanner(raw, trk[modeIdx], rleLen, unpLen), nil
+	return decodeBanner(raw, mode(trk[modeIdx]), rleLen, unpLen), nil
 }
 
-func decodeBanner(raw []byte, mode byte, rleLen, unpLen int) string {
+func decodeBanner(raw []byte, m mode, rleLen, unpLen int) string {
 	var stage []byte
 	var ok bool
-	switch mode {
+	switch m {
 	case modeStore:
 		return string(raw)
 	case modeRLE:

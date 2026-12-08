@@ -2,6 +2,8 @@
 
 package dms
 
+import "math"
+
 const (
 	qWinSize = 256
 	qBitMask = qWinSize - 1
@@ -21,24 +23,29 @@ type bitReader struct {
 }
 
 func (b *bitReader) fill(n uint) {
+	const bits = 8
 	for b.cnt < n {
 		var next byte
 		if b.pos < len(b.src) {
 			next = b.src[b.pos]
 			b.pos++
 		}
-		b.buf = (b.buf << 8) | uint32(next)
+		b.buf = (b.buf << bits) | uint32(next)
 		b.cnt += 8
 	}
 }
 
-func (b *bitReader) get(n uint) uint32 {
-	if n == 0 {
+func (b *bitReader) get(n uint) byte {
+	if n == 0 || n > 8 {
 		return 0
 	}
 	b.fill(n)
 	b.cnt -= n
-	return (b.buf >> b.cnt) & ((1 << n) - 1)
+	v := (b.buf >> b.cnt) & ((1 << n) - 1)
+	if v > math.MaxUint8 {
+		return 0
+	}
+	return byte(v)
 }
 
 // unpackQuick decodes DMS mode 2 (QUICK) LZSS compression.
@@ -48,19 +55,20 @@ func unpackQuick(src []byte, outLen int) ([]byte, bool) {
 	}
 	var text [qWinSize]byte
 	loc := qInitLoc
-	br := bitReader{src: src}
+	br := bitReader{src: src, pos: 0, buf: 0, cnt: 0}
 	out := make([]byte, 0, outLen)
 
+	const bits, lBits = 8, 2
 	for len(out) < outLen {
 		if br.get(1) != 0 {
-			c := byte(br.get(8))
+			c := br.get(bits)
 			out = append(out, c)
 			text[loc&qBitMask] = c
 			loc++
 			continue
 		}
-		length := int(br.get(2)) + 2
-		pos := loc - int(br.get(8)) - 1
+		length := int(br.get(lBits)) + lBits
+		pos := loc - int(br.get(bits)) - 1
 		for range length {
 			if len(out) >= outLen {
 				break
@@ -84,23 +92,24 @@ func unpackMedium(src []byte, outLen int) ([]byte, bool) {
 	dCode, dLen := mediumTables()
 	var text [mWinSize]byte
 	loc := mInitLoc
-	br := bitReader{src: src}
+	br := bitReader{src: src, pos: 0, buf: 0, cnt: 0}
 	out := make([]byte, 0, outLen)
 
+	const bits, minMatch = 8, 3
 	for len(out) < outLen {
 		if br.get(1) != 0 {
-			c := byte(br.get(8))
+			c := br.get(bits)
 			out = append(out, c)
 			text[loc&mBitMask] = c
 			loc++
 			continue
 		}
-		c := byte(br.get(8))
-		length := int(dCode[c]) + 3
+		c := br.get(bits)
+		length := int(dCode[c]) + minMatch
 		u := uint(dLen[c])
-		c = byte(((uint32(c) << u) | br.get(u)) & 0xFF)
+		c = (c << u) | br.get(u)
 		u = uint(dLen[c])
-		dist := (int(dCode[c]) << 8) | int(((uint32(c)<<u)|br.get(u))&0xFF)
+		dist := (int(dCode[c]) << bits) | int((c<<u)|br.get(u))
 		pos := loc - dist - 1
 		for range length {
 			if len(out) >= outLen {
@@ -118,6 +127,8 @@ func unpackMedium(src []byte, outLen int) ([]byte, bool) {
 }
 
 // mediumTables builds the 256-entry DMS MEDIUM prefix code and length tables.
+//
+//nolint:mnd
 func mediumTables() ([256]byte, [256]byte) {
 	var code, length [256]byte
 	type band struct {

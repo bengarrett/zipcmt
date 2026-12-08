@@ -4,7 +4,7 @@
 
 Zipcmt is a super-fast batch archive comment viewer and extractor.
 
-- Support for ZIP, ARC/PAK, ARJ, LHA/LZH, RAR, and ZOO archives.
+- Support for ZIP, ARC/PAK, ARJ, LHA/LZH, RAR, DMS, and ZOO archives.
 - On modern hardware zipcmt handles many thousands of archives per second.
 - Comments convert to Unicode text for easy viewing or web hosting.
 - Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
@@ -14,7 +14,9 @@ Zipcmt is a super-fast batch archive comment viewer and extractor.
 
 ## Downloads
 
-Zipcmt is a portable app for most platforms with no installation requirement. [You can also try in your browser](https://bengarrett.github.io/zipcmt/).
+Zipcmt is a portable app for most platforms with no installation requirement. 
+
+**[You can also use it in your browser](https://bengarrett.github.io/zipcmt/)**.
 
 ### [Download the latest release](https://github.com/bengarrett/zipcmt/releases/latest/)
 
@@ -102,6 +104,6 @@ The following archives with comments are not supported:
 
 - ACE archives compress comments using an undocumented codec.
 - ARC archives only introduced comments from version 6+ in around 1989.
-- DMS support only works with images using simple, quick, medium or no compression.
+- DMS support only works with images using simple, quick, medium, or no compression.
 - RAR v3 and RAR v4 as the comments were often compressed in the archive.
 - ZOO v1 only supports per-file comments.

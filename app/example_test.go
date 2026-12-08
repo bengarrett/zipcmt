@@ -73,6 +73,6 @@ func ExampleConfig_Status() {
 	}
 	fmt.Fprint(os.Stdout, c.Status())
 	// Output:
-	// Scanned 21 archives and found 5 unique comments
-	// Scanned 21 archives and found 17 comments
+	// Scanned 22 archives and found 6 unique comments
+	// Scanned 22 archives and found 18 comments
 }
