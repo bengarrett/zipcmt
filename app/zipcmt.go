@@ -155,7 +155,7 @@ func Read(name string, raw bool) (string, error) {
 		return "", ErrRead
 	}
 
-	return decodeRaw(cmmt, raw)
+	return decodeRaw(name, cmmt, raw)
 }
 
 // ReadBytes reads an archive comment from an in-memory byte slice
@@ -167,10 +167,10 @@ func ReadBytes(name string, data []byte, raw bool) (string, error) {
 		return "", ErrRead
 	}
 
-	return decodeRaw(cmmt, raw)
+	return decodeRaw(name, cmmt, raw)
 }
 
-func decodeRaw(cmmt string, raw bool) (string, error) {
+func decodeRaw(name, cmmt string, raw bool) (string, error) {
 	if cmmt == "" {
 		return "", nil
 	}
@@ -186,6 +186,13 @@ func decodeRaw(cmmt string, raw bool) (string, error) {
 
 	if raw {
 		return cmmt, nil
+	}
+
+	// Amiga DMS banners use 8-bit CSI (0x9B) instead of 7-bit ESC [.
+	if filepath.Ext(strings.ToLower(name)) == adms {
+		cmmt = strings.ReplaceAll(cmmt, "\x9b\x9b", "\x9b")
+		cmmt = strings.ReplaceAll(cmmt, "\x9b", "\x1b[")
+		cmmt = strings.TrimPrefix(cmmt, "\x0c")
 	}
 
 	p := []byte(cmmt)

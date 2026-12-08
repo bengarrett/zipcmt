@@ -102,5 +102,6 @@ The following archives with comments are not supported:
 
 - ACE archives compress comments using an undocumented codec.
 - ARC archives only introduced comments from version 6+ in around 1989.
+- DMS support only works with images using simple, quick, medium or no compression.
 - RAR v3 and RAR v4 as the comments were often compressed in the archive.
 - ZOO v1 only supports per-file comments.

@@ -243,13 +243,16 @@ function selectItem(idx) {
   previewMeta.textContent = parts.join('  |  ');
   previewMeta.hidden = false;
 
+  previewBody.classList.toggle('amiga', item.ext === 'DMS');
   renderPreview(item.comment);
   copyBtn.disabled = false;
   saveBtn.disabled = false;
   saveRawBtn.disabled = false;
-  document
-    .querySelectorAll('.item')
-    .forEach((el, i) => el.classList.toggle('active', i === idx));
+  document.querySelectorAll('.item').forEach((el, i) => {
+    const isActive = i === idx;
+    el.classList.toggle('active', isActive);
+    if (isActive) el.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 function logoText() {
@@ -267,6 +270,7 @@ function clearPreview() {
   previewTitle.textContent = 'No archive selected';
   previewMeta.textContent = '';
   previewMeta.hidden = true;
+  previewBody.classList.remove('amiga');
   previewBody.textContent = logoText();
   copyBtn.disabled = true;
   saveBtn.disabled = true;
@@ -316,7 +320,8 @@ function ansiToHTML(text) {
     savedCol = 0,
     fg = '',
     bg = '',
-    bold = false;
+    bold = false,
+    invert = false;
 
   const ensureRow = (r) => {
     while (grid.length <= r) grid.push([]);
@@ -328,6 +333,12 @@ function ansiToHTML(text) {
     }
     if (ch === '\n') {
       row++;
+      col = 0;
+      return;
+    }
+    if (ch === '\x0c') {
+      grid.length = 0;
+      row = 0;
       col = 0;
       return;
     }
@@ -344,17 +355,19 @@ function ansiToHTML(text) {
       col = 0;
     }
     ensureRow(row);
-    grid[row][col] = { ch, fg, bg, bold };
+    const cellFg = invert ? bg || '#000' : fg;
+    const cellBg = invert ? fg || '#cbcccd' : bg;
+    grid[row][col] = { ch, fg: cellFg, bg: cellBg, bold };
     col++;
   };
 
-  const re = /\x1b\[([0-9;?]*)([A-Za-z])/g;
+  const re = /\x1b\[([0-9;? ]*)([A-Za-z])/g;
   let last = 0,
     m;
   while ((m = re.exec(text)) !== null) {
     for (const ch of text.slice(last, m.index)) putChar(ch);
     last = re.lastIndex;
-    const params = m[1];
+    const params = m[1].trim();
     const cmd = m[2];
     const nums = params ? params.split(';').map((s) => parseInt(s, 10) || 0) : [];
     const n1 = nums[0] || 1;
@@ -368,7 +381,10 @@ function ansiToHTML(text) {
           fg = '';
           bg = '';
           bold = false;
+          invert = false;
         } else if (c === 1) bold = true; // Bold / bright.
+        else if (c === 7) invert = true; // Reverse video.
+        else if (c === 27) invert = false; // Reverse video off.
         else if (c >= 30 && c <= 37) fg = (bold ? ansiBright : ansiColors)[c - 30]; // Text color.
         else if (c >= 90 && c <= 97) fg = ansiBright[c - 90]; // Bright text color.
         else if (c >= 40 && c <= 47) bg = ansiColors[c - 40]; // Background color.
@@ -390,6 +406,12 @@ function ansiToHTML(text) {
       // Jump to row and column.
       row = Math.max(0, (nums[0] || 1) - 1);
       col = Math.max(0, (nums[1] || 1) - 1);
+    } else if (cmd === 'x') {
+      // Amiga console pixel X offset (8px per column).
+      col = Math.min(cols - 1, Math.floor((nums[0] || 0) / 8));
+    } else if (cmd === 'y') {
+      // Amiga console Y offset.
+      row = Math.max(0, (nums[0] || 1) - 1);
     } else if (cmd === 's') {
       // Remember cursor spot.
       savedRow = row;
@@ -410,6 +432,7 @@ function ansiToHTML(text) {
   }
   for (const ch of text.slice(last)) putChar(ch);
 
+  while (grid.length > 0 && grid[0].length === 0) grid.shift();
   while (grid.length > 0 && grid[grid.length - 1].length === 0) grid.pop();
 
   return grid
@@ -550,5 +573,19 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowUp') {
     e.preventDefault();
     selectItem(Math.max(selected - 1, 0));
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    selectItem(0);
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    selectItem(results.length - 1);
+  } else if (e.key === 'PageDown') {
+    e.preventDefault();
+    const step = Math.max(1, Math.floor(listEl.clientHeight / 34));
+    selectItem(Math.min(selected + step, results.length - 1));
+  } else if (e.key === 'PageUp') {
+    e.preventDefault();
+    const step = Math.max(1, Math.floor(listEl.clientHeight / 34));
+    selectItem(Math.max(selected - step, 0));
   }
 });

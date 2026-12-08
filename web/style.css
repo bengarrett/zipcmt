@@ -5,6 +5,13 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: 'TopazPlus a1200';
+  src: url('font/topazplus_a1200.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -236,6 +243,11 @@ pre.terminal {
   line-height: 1.25;
   white-space: pre;
   color: #d0d7de;
+}
+pre.terminal.amiga {
+  font-family: 'TopazPlus a1200', 'Cascadia Mono', ui-monospace, monospace;
+  font-size: 16px;
+  line-height: 1;
 }
 pre.terminal.wrap80 {
   width: calc(80ch + 2.5rem + 1px);
