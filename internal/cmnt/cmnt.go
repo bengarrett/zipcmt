@@ -89,10 +89,10 @@ func Self() (string, error) {
 
 // ExtValid checks that the named file is a supported archive.
 //
-// Supported extensions: .zip, .arc, .pak, .arj, .lha, .lzh, .rar, and .zoo.
+// Supported extensions: .zip, .arc, .pak, .arj, .dms, .lha, .lzh, .rar, and .zoo.
 func ExtValid(name string) bool {
 	switch filepath.Ext(strings.ToLower(name)) {
-	case ".zip", ".arc", ".pak", ".arj", ".lha", ".lzh", ".rar", ".zoo":
+	case ".zip", ".arc", ".pak", ".arj", ".dms", ".lha", ".lzh", ".rar", ".zoo":
 		return true
 	default:
 		return false

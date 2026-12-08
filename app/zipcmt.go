@@ -24,6 +24,7 @@ import (
 	"github.com/bengarrett/zipcmt/internal/arc"
 	"github.com/bengarrett/zipcmt/internal/arj"
 	"github.com/bengarrett/zipcmt/internal/cmnt"
+	"github.com/bengarrett/zipcmt/internal/dms"
 	"github.com/bengarrett/zipcmt/internal/lha"
 	"github.com/bengarrett/zipcmt/internal/rar"
 	"github.com/bengarrett/zipcmt/internal/zoo"
@@ -41,6 +42,7 @@ const (
 	ZIP Archive = 1 << iota // .zip
 	ARC                     // .arc, .pak
 	ARJ                     // .arj
+	DMS                     // .dms
 	LHA                     // .lha, .lzh
 	RAR                     // .rar
 	ZOO                     // .zoo
@@ -49,6 +51,7 @@ const (
 const (
 	aarc = ".arc"
 	aarj = ".arj"
+	adms = ".dms"
 	alha = ".lha"
 	alzh = ".lzh"
 	apak = ".pak"
@@ -225,6 +228,12 @@ func readRawBytes(name string, data []byte) (string, error) {
 			return "", fmt.Errorf("read arj: %w", err)
 		}
 		return cmmt, nil
+	case adms:
+		cmmt, err := dms.Read(br)
+		if err != nil {
+			return "", fmt.Errorf("read dms: %w", err)
+		}
+		return cmmt, nil
 	case alha, alzh:
 		cmmt, err := lha.Read(br)
 		if err != nil {
@@ -265,6 +274,12 @@ func readRaw(name string) (string, error) {
 		cmmt, err := arj.ReadFile(name)
 		if err != nil {
 			return "", fmt.Errorf("read arj: %w", err)
+		}
+		return cmmt, nil
+	case adms:
+		cmmt, err := dms.ReadFile(name)
+		if err != nil {
+			return "", fmt.Errorf("read dms: %w", err)
 		}
 		return cmmt, nil
 	case alha, alzh:
@@ -638,6 +653,8 @@ func (c *Config) validExt(name string) bool {
 		return c.Archives&ARC != 0
 	case aarj:
 		return c.Archives&ARJ != 0
+	case adms:
+		return c.Archives&DMS != 0
 	case alha, alzh:
 		return c.Archives&LHA != 0
 	case arar:
@@ -669,6 +686,8 @@ func ParseArchives(s string) (Archive, error) {
 			mask |= ARC
 		case "arj":
 			mask |= ARJ
+		case "dms":
+			mask |= DMS
 		case "lha", "lzh":
 			mask |= LHA
 		case "rar":
