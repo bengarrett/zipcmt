@@ -9,7 +9,7 @@ Zipcmt is a super-fast batch archive comment viewer and extractor.
 - Comments convert to Unicode text for easy viewing or web hosting.
 - Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
 - Rarely see duplicate comments to avoid those annoying lists of identical site adverts.
-- Copy the source archive, file last modification dates over to the saved comments.
+- Copy the source file last modification dates over to the saved comments.
 - Tailored for all terminal platforms.
 
 ## Downloads
@@ -114,9 +114,9 @@ The following archives with comments are not supported:
 Archive and disk image format references used:
 
 - **DMS**: [xDMS](https://gitlab.com/heikkiorsila/xdms) by Andre Rodrigues and maintained Heikki Orsila.
-- **LHA / LZH**: [LHa for UNIX](https://github.com/jca02266/lha/), [Lhasa](https://lhasa.soulsphere.org/) by Simon Howard.
+- **LHA / LZH**: [LHa for UNIX](https://github.com/jca02266/lha/), and also [Lhasa](https://lhasa.soulsphere.org/) by Simon Howard.
 - **RAR**: [RAR 5.0 Archive Format](https://www.rarlab.com/technote.htm).
-- **WRP**: [libxad](https://www.dstoecker.eu/xadmaster.html) by Dirk Stoecker and also [WinUAE](https://github.com/tonioni/WinUAE/).
+- **WRP**: [libxad](https://www.dstoecker.eu/xadmaster.html) by Dirk Stoecker, and also [WinUAE](https://github.com/tonioni/WinUAE/).
 - **ZOO**: [Zoo 2.1](https://github.com/troglobit/zoo) by Rahul Dhesi.
 
 And the [Archive Team](https://fileformats.archiveteam.org/wiki/Main_Page).
