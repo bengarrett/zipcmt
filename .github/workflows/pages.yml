@@ -2,14 +2,8 @@ name: GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - 'web/**'
-      - 'cmd/wasm/**'
-      - 'app/**'
-      - 'internal/**'
-      - '.github/workflows/pages.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
