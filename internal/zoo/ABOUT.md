@@ -1,3 +1,5 @@
+This zoo package was prompted using Gemini 4 Neon in December 2026.
+
 # ZOO Archive Comment Extraction
 
 This package reads embedded archive comments directly from `.zoo` archives without decompressing any file payloads.
@@ -21,5 +23,6 @@ A ZOO archive begins with a fixed header (34 bytes in ZOO 1.x, 42 bytes in ZOO 2
 ## References
 
 - **ZOO 2.10 Source (`zoo.h` / `zooio.h`)**: Original format definition by Rahul Dhesi.
+  https://github.com/troglobit/zoo
 - **Just Solve the File Format Problem (Archive Team) - Zoo**: Summary of ZOO header fields, magic tag, and archive comment pointers.
-  http://fileformats.archiveteam.org/wiki/Zoo
+  https://fileformats.archiveteam.org/wiki/Zoo

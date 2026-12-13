@@ -16,7 +16,7 @@
         <h1>zipcmt</h1>
         <p>
           Client-side archive comment viewer supporting ZIP, ARJ, ARC/PAK, DMS,
-          LHA/LZH, RAR, and ZOO!
+          LHA/LZH, RAR, WRP, and ZOO!
         </p>
         <p>
           This app uses WASM, runs locally, and
@@ -41,7 +41,7 @@
           type="file"
           id="fileInput"
           multiple
-          accept=".zip,.arc,.arj,.dms,.lha,.lzh,.pak,.rar,.zoo"
+          accept=".zip,.arc,.arj,.dms,.lha,.lzh,.pak,.rar,.wrp,.zoo"
         />
         <input type="file" id="folderInput" webkitdirectory multiple />
       </div>
@@ -65,6 +65,9 @@
         >
         <label
           ><input type="checkbox" class="fmt" value="rar" checked /> RAR</label
+        >
+        <label
+          ><input type="checkbox" class="fmt" value="wrp" checked /> WRP</label
         >
         <label
           ><input type="checkbox" class="fmt" value="zoo" checked /> ZOO</label

@@ -243,7 +243,7 @@ function selectItem(idx) {
   previewMeta.textContent = parts.join('  |  ');
   previewMeta.hidden = false;
 
-  previewBody.classList.toggle('amiga', item.ext === 'DMS');
+  previewBody.classList.toggle('amiga', item.ext === 'DMS' || item.ext === 'WRP');
   renderPreview(item.comment);
   copyBtn.disabled = false;
   saveBtn.disabled = false;

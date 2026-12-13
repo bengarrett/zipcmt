@@ -1,3 +1,5 @@
+This rar package was prompted using Gemini 4 Neon in December 2026.
+
 # RAR Archive Comment Extraction
 
 This package reads uncompressed embedded archive comments from `.rar` archives without decompressing file payloads.
@@ -13,4 +15,4 @@ This package reads uncompressed embedded archive comments from `.rar` archives w
 - **RAR 5.0 Archive Format**: Official RARLAB technical specification for RAR5 headers, variable-length integers (`vint`), and Service Headers (`CMT`).
   https://www.rarlab.com/technote.htm
 - **Just Solve the File Format Problem (Archive Team) - RAR**: Summary of RAR 1.4, RAR4, and RAR5 signatures and block types.
-  http://fileformats.archiveteam.org/wiki/RAR
+  https://fileformats.archiveteam.org/wiki/RAR

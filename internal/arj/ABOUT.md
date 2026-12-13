@@ -1,3 +1,5 @@
+This arj package was prompted using Gemini 4 Neon in December 2026.
+
 # ARJ Archive Comment Extraction
 
 This package reads embedded archive comments directly from `.arj` main headers without decompressing any file payloads.
@@ -17,4 +19,4 @@ An ARJ archive begins with a main header:
 
 - **ARJ Technical Information (`ARJ_TECH.DOC`)**: Original format specification by Robert K. Jung.
 - **Just Solve the File Format Problem (Archive Team) - ARJ**: Summary of ARJ main header fields, magic bytes, and CRC-32 validation.
-  http://fileformats.archiveteam.org/wiki/ARJ
+  https://fileformats.archiveteam.org/wiki/ARJ

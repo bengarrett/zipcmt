@@ -4,7 +4,7 @@
 
 Zipcmt is a super-fast batch archive comment viewer and extractor.
 
-- Support for ZIP, ARC/PAK, ARJ, LHA/LZH, RAR, DMS, and ZOO archives.
+- Support for ZIP, ARC/PAK, ARJ, LHA/LZH, RAR, DMS, WRP, and ZOO archives.
 - On modern hardware zipcmt handles many thousands of archives per second.
 - Comments convert to Unicode text for easy viewing or web hosting.
 - Or, leave comments as-is in their original CP437, ISO-8859, or ShiftJIS text encodings.
@@ -14,7 +14,7 @@ Zipcmt is a super-fast batch archive comment viewer and extractor.
 
 ## Downloads
 
-Zipcmt is a portable app for most platforms with no installation requirement. 
+Zipcmt is a portable app for most platforms with no installation requirement.
 
 **[You can also use it in your browser](https://bengarrett.github.io/zipcmt/)**.
 
@@ -103,7 +103,20 @@ The website Defacto2 has [a large collection of uncurated BBS ads](https://defac
 The following archives with comments are not supported:
 
 - ACE archives compress comments using an undocumented codec.
-- ARC archives only introduced comments from version 6+ in around 1989.
+- ARC archives introduced comments from version 6+ in around 1989.
 - DMS support only works with images using simple, quick, medium, or no compression.
 - RAR v3 and RAR v4 as the comments were often compressed in the archive.
+- WRP images only support banners in version v1.1.
 - ZOO v1 only supports per-file comments.
+
+## Extra credits
+
+Archive and disk image format references used:
+
+- **DMS**: [xDMS](https://gitlab.com/heikkiorsila/xdms) by Andre Rodrigues and maintained Heikki Orsila.
+- **LHA / LZH**: [LHa for UNIX](https://github.com/jca02266/lha/), [Lhasa](https://lhasa.soulsphere.org/) by Simon Howard.
+- **RAR**: [RAR 5.0 Archive Format](https://www.rarlab.com/technote.htm).
+- **WRP**: [libxad](https://www.dstoecker.eu/xadmaster.html) by Dirk Stoecker and also [WinUAE](https://github.com/tonioni/WinUAE/).
+- **ZOO**: [Zoo 2.1](https://github.com/troglobit/zoo) by Rahul Dhesi.
+
+And the [Archive Team](https://fileformats.archiveteam.org/wiki/Main_Page).

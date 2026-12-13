@@ -1,6 +1,8 @@
 // © Ben Garrett https://github.com/bengarrett/zipcmt
 
 // Package app is a viewer and an extractor of zip archive comments.
+//
+//nolint:gochecknoglobals
 package app
 
 import (
@@ -27,6 +29,7 @@ import (
 	"github.com/bengarrett/zipcmt/internal/dms"
 	"github.com/bengarrett/zipcmt/internal/lha"
 	"github.com/bengarrett/zipcmt/internal/rar"
+	"github.com/bengarrett/zipcmt/internal/wrp"
 	"github.com/bengarrett/zipcmt/internal/zoo"
 	humanize "github.com/dustin/go-humanize"
 	"github.com/gookit/color"
@@ -45,6 +48,7 @@ const (
 	DMS                     // .dms
 	LHA                     // .lha, .lzh
 	RAR                     // .rar
+	WRP                     // .wrp
 	ZOO                     // .zoo
 )
 
@@ -56,6 +60,7 @@ const (
 	alzh = ".lzh"
 	apak = ".pak"
 	arar = ".rar"
+	awrp = ".wrp"
 	azip = ".zip"
 	azoo = ".zoo"
 )
@@ -188,8 +193,8 @@ func decodeRaw(name, cmmt string, raw bool) (string, error) {
 		return cmmt, nil
 	}
 
-	// Amiga DMS banners use 8-bit CSI (0x9B) instead of 7-bit ESC [.
-	if filepath.Ext(strings.ToLower(name)) == adms {
+	// Amiga DMS and Warp banners use 8-bit CSI (0x9B) instead of 7-bit ESC [.
+	if ext := filepath.Ext(strings.ToLower(name)); ext == adms || ext == awrp {
 		cmmt = strings.ReplaceAll(cmmt, "\x9b\x9b", "\x9b")
 		cmmt = strings.ReplaceAll(cmmt, "\x9b", "\x1b[")
 		cmmt = strings.TrimPrefix(cmmt, "\x0c")
@@ -220,102 +225,70 @@ func decodeRaw(name, cmmt string, raw bool) (string, error) {
 	return string(b), nil
 }
 
+func fromReader(fn func(io.Reader) (string, error)) func(io.ReadSeeker) (string, error) {
+	return func(rs io.ReadSeeker) (string, error) { return fn(rs) }
+}
+
+var byteReaders = map[string]func(io.ReadSeeker) (string, error){
+	aarc: arc.Read,
+	apak: arc.Read,
+	aarj: fromReader(arj.Read),
+	adms: fromReader(dms.Read),
+	awrp: fromReader(wrp.Read),
+	alha: lha.Read,
+	alzh: lha.Read,
+	arar: rar.Read,
+	azoo: zoo.Read,
+}
+
+var fileReaders = map[string]func(string) (string, error){
+	aarc: arc.ReadFile,
+	apak: arc.ReadFile,
+	aarj: arj.ReadFile,
+	adms: dms.ReadFile,
+	awrp: wrp.ReadFile,
+	alha: lha.ReadFile,
+	alzh: lha.ReadFile,
+	arar: rar.ReadFile,
+	azoo: zoo.ReadFile,
+}
+
 func readRawBytes(name string, data []byte) (string, error) {
 	br := bytes.NewReader(data)
-	switch filepath.Ext(strings.ToLower(name)) {
-	case aarc, apak:
-		cmmt, err := arc.Read(br)
+	ext := filepath.Ext(strings.ToLower(name))
+	if fn, ok := byteReaders[ext]; ok {
+		cmmt, err := fn(br)
 		if err != nil {
-			return "", fmt.Errorf("read arc: %w", err)
+			return "", fmt.Errorf("read %s: %w", strings.TrimPrefix(ext, "."), err)
 		}
 		return cmmt, nil
-	case aarj:
-		cmmt, err := arj.Read(br)
-		if err != nil {
-			return "", fmt.Errorf("read arj: %w", err)
-		}
-		return cmmt, nil
-	case adms:
-		cmmt, err := dms.Read(br)
-		if err != nil {
-			return "", fmt.Errorf("read dms: %w", err)
-		}
-		return cmmt, nil
-	case alha, alzh:
-		cmmt, err := lha.Read(br)
-		if err != nil {
-			return "", fmt.Errorf("read lha: %w", err)
-		}
-		return cmmt, nil
-	case arar:
-		cmmt, err := rar.Read(br)
-		if err != nil {
-			return "", fmt.Errorf("read rar: %w", err)
-		}
-		return cmmt, nil
-	case azoo:
-		cmmt, err := zoo.Read(br)
-		if err != nil {
-			return "", fmt.Errorf("read zoo: %w", err)
-		}
-		return cmmt, nil
-	default:
-		r, err := zip.NewReader(br, int64(len(data)))
-		if err != nil {
-			return "", fmt.Errorf("open zip: %w", err)
-		}
-
-		return r.Comment, nil
 	}
+
+	r, err := zip.NewReader(br, int64(len(data)))
+	if err != nil {
+		return "", fmt.Errorf("open zip: %w", err)
+	}
+
+	return r.Comment, nil
 }
 
 func readRaw(name string) (string, error) {
-	switch filepath.Ext(strings.ToLower(name)) {
-	case aarc, apak:
-		cmmt, err := arc.ReadFile(name)
+	ext := filepath.Ext(strings.ToLower(name))
+	if fn, ok := fileReaders[ext]; ok {
+		cmmt, err := fn(name)
 		if err != nil {
-			return "", fmt.Errorf("read arc: %w", err)
+			return "", fmt.Errorf("read %s: %w", strings.TrimPrefix(ext, "."), err)
 		}
 		return cmmt, nil
-	case aarj:
-		cmmt, err := arj.ReadFile(name)
-		if err != nil {
-			return "", fmt.Errorf("read arj: %w", err)
-		}
-		return cmmt, nil
-	case adms:
-		cmmt, err := dms.ReadFile(name)
-		if err != nil {
-			return "", fmt.Errorf("read dms: %w", err)
-		}
-		return cmmt, nil
-	case alha, alzh:
-		cmmt, err := lha.ReadFile(name)
-		if err != nil {
-			return "", fmt.Errorf("read lha: %w", err)
-		}
-		return cmmt, nil
-	case arar:
-		cmmt, err := rar.ReadFile(name)
-		if err != nil {
-			return "", fmt.Errorf("read rar: %w", err)
-		}
-		return cmmt, nil
-	case azoo:
-		cmmt, err := zoo.ReadFile(name)
-		if err != nil {
-			return "", fmt.Errorf("read zoo: %w", err)
-		}
-		return cmmt, nil
-	default:
-		r, err := zip.OpenReader(name)
-		if err != nil {
-			return "", fmt.Errorf("open zip: %w", err)
-		}
-		defer r.Close()
-
-		return r.Comment, nil
 	}
+
+	r, err := zip.OpenReader(name)
+	if err != nil {
+		return "", fmt.Errorf("open zip: %w", err)
+	}
+	defer r.Close()
+
+	return r.Comment, nil
 }
 
 func hasHighBytes(s string) bool {
@@ -666,6 +639,8 @@ func (c *Config) validExt(name string) bool {
 		return c.Archives&LHA != 0
 	case arar:
 		return c.Archives&RAR != 0
+	case awrp:
+		return c.Archives&WRP != 0
 	case azoo:
 		return c.Archives&ZOO != 0
 	default:
@@ -699,6 +674,8 @@ func ParseArchives(s string) (Archive, error) {
 			mask |= LHA
 		case "rar":
 			mask |= RAR
+		case "wrp":
+			mask |= WRP
 		case "zoo":
 			mask |= ZOO
 		default:

@@ -1,3 +1,5 @@
+This arc package was prompted using Gemini 4 Neon in December 2026.
+
 # ARC Archive Comment Extraction
 
 This package reads embedded archive comments from SEA ARC 6.0+ and NoGate PAK `.arc` archives without decompressing file payloads.
@@ -23,4 +25,4 @@ Every record in an ARC archive begins with a 2-byte prefix:
 
 - **SEA ARC 6.0 / PAK Format Specification**: Informational record (`0x14`) extension introduced in ARC 6.0 (1989) and NoGate PAK.
 - **Just Solve the File Format Problem (Archive Team) - ARC**: Summary of ARC record headers and informational records.
-  http://fileformats.archiveteam.org/wiki/ARC_(compression_format)
+  https://fileformats.archiveteam.org/wiki/ARC_(compression_format)

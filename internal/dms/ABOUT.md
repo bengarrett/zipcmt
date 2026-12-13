@@ -19,6 +19,7 @@ A DMS file starts with a 56-byte big-endian archive header (`"DMS!"` at bytes `0
 
 ## References
 
-- **xDMS (`pfile.c`, `u_rle.c`, `u_quick.c`, `u_medium.c`, `tables.c`)**: Public-domain DMS unpacker and banner viewer by Andre Rodrigues de la Rocha.
+- **xDMS (`pfile.c`, `u_rle.c`, `u_quick.c`, `u_medium.c`, `tables.c`)**: Public-domain DMS unpacker and banner viewer by Andre Rodrigues de la Rocha, maintained by Heikki Orsila.
+  https://gitlab.com/heikkiorsila/xdms
 - **Just Solve the File Format Problem (Archive Team) - DMS**: Summary of DMS header and track structures.
-  http://fileformats.archiveteam.org/wiki/DMS
+  https://fileformats.archiveteam.org/wiki/DMS

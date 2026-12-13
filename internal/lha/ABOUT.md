@@ -28,6 +28,6 @@ All entries are preceded by a 5-byte compression method identifier at bytes `2..
 - **LHA for UNIX (`header.doc` / `header.doc.euc`)**: Original specification of LHA header levels 0, 1, 2, and 3 and extended header type IDs (`0x3F` comment), maintained by Tsugio Okamoto and Koji Arai.
   https://github.com/jca02266/lha/blob/master/header.doc.euc
 - **Lhasa (`lha_file_header.c`)**: Clean-room C implementation and documentation of LHA header parsing, including level 0 NUL-delimited Amiga/DOS comments and level 1-3 extended header chains.
-  https://fragglet.github.io/lhasa/
+  https://lhasa.soulsphere.org/
 - **Just Solve the File Format Problem (Archive Team) - LHA**: Summary of LHA/LZH header structures, method IDs, and extended header types.
-  http://fileformats.archiveteam.org/wiki/LHA
+  https://fileformats.archiveteam.org/wiki/LHA
