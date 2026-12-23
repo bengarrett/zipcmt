@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -164,11 +165,18 @@ func Read(name string, raw bool) (string, error) {
 }
 
 // ReadAll reads all archive comments or embedded banners from the named file.
-// For formats that support multiple embedded banners (currently .wrp), each
+// For formats that support multiple embedded banners (.wrp, .dms), each
 // banner is returned as a separate slice element.
 func ReadAll(name string, raw bool) ([]string, error) {
-	if filepath.Ext(strings.ToLower(name)) == awrp {
-		rawBanners, err := wrp.ReadAllFile(name)
+	var readFn func(string) ([]string, error)
+	switch filepath.Ext(strings.ToLower(name)) {
+	case awrp:
+		readFn = wrp.ReadAllFile
+	case adms:
+		readFn = dms.ReadAllFile
+	}
+	if readFn != nil {
+		rawBanners, err := readFn(name)
 		if err != nil {
 			return nil, ErrRead
 		}
@@ -193,6 +201,41 @@ func ReadAll(name string, raw bool) ([]string, error) {
 		return nil, nil
 	}
 	return []string{cmmt}, nil
+}
+
+// ReadAllBytes extracts one or more comments from archive bytes.
+// For formats that support multiple embedded banners (.dms, .wrp), each banner
+// is returned separately; all other formats return at most one element.
+func ReadAllBytes(name string, data []byte, raw bool) ([]string, error) {
+	ext := filepath.Ext(strings.ToLower(name))
+	var raws []string
+	var err error
+	switch ext {
+	case ".dms":
+		raws, err = dms.ReadAll(bytes.NewReader(data))
+	case ".wrp":
+		raws, err = wrp.ReadAll(bytes.NewReader(data))
+	default:
+		cmmt, readErr := ReadBytes(name, data, raw)
+		if readErr != nil || cmmt == "" {
+			return nil, readErr
+		}
+		return []string{cmmt}, nil
+	}
+	if err != nil {
+		return nil, ErrRead
+	}
+	out := make([]string, 0, len(raws))
+	for _, r := range raws {
+		cmmt, decErr := decodeRaw(name, r, raw)
+		if decErr != nil {
+			return nil, decErr
+		}
+		if cmmt != "" {
+			out = append(out, cmmt)
+		}
+	}
+	return out, nil
 }
 
 // ReadBytes reads an archive comment from an in-memory byte slice
@@ -824,15 +867,10 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string, index, total int) {
 }
 
 // stdout prints the cmmt with screen-reset sequences stripped and a trailing ANSI reset.
+var unsafeTerminalSeq = regexp.MustCompile(`\x1bc|\x0c|\x1b\[[0-9;]*[HfJM]`)
+
 func stdout(cmmt string) {
 	const resetCmd = "\033[0m"
-	cmmt = strings.NewReplacer(
-		"\x1bc", "", // VT100 RIS (reset to initial state)
-		"\x0c", "", // Form feed (clear screen)
-		"\x1b[2J", "", // Erase entire display
-		"\x1b[3J", "", // Erase display and scrollback
-		"\x1b[H", "", // Cursor home
-		"\x1b[1;1H", "", // Cursor home (explicit)
-	).Replace(cmmt)
+	cmmt = unsafeTerminalSeq.ReplaceAllString(cmmt, "")
 	fmt.Fprintf(os.Stdout, "%s%s\n", cmmt, resetCmd)
 }

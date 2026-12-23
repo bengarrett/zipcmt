@@ -18,6 +18,7 @@ var (
 
 func main() {
 	js.Global().Set("zipcmtRead", js.FuncOf(readArchive))
+	js.Global().Set("zipcmtReadAll", js.FuncOf(readArchiveAll))
 	js.Global().Set("zipcmtVersion", map[string]any{
 		"version": version,
 		"commit":  commit,
@@ -51,4 +52,40 @@ func readArchive(_ js.Value, args []js.Value) any {
 	}
 
 	return map[string]any{"comment": cmmt, "error": ""}
+}
+
+func readArchiveAll(_ js.Value, args []js.Value) any {
+	const minArgs = 3
+	if len(args) < minArgs {
+		return map[string]any{"comments": []any{}, "error": "expected (name, bytes, raw)"}
+	}
+
+	name := args[0].String()
+	jsBytes := args[1]
+	raw := args[2].Bool()
+
+	buf := make([]byte, jsBytes.Get("byteLength").Int())
+	js.CopyBytesToGo(buf, jsBytes)
+
+	cmmts, err := app.ReadAllBytes(name, buf, raw)
+	if err != nil {
+		return map[string]any{"comments": []any{}, "error": err.Error()}
+	}
+
+	out := make([]any, len(cmmts))
+	for i, c := range cmmts {
+		out[i] = c
+	}
+
+	if raw {
+		rawOut := make([]any, len(cmmts))
+		for i, c := range cmmts {
+			b := js.Global().Get("Uint8Array").New(len(c))
+			js.CopyBytesToJS(b, []byte(c))
+			rawOut[i] = b
+		}
+		return map[string]any{"comments": out, "rawBytes": rawOut, "error": ""}
+	}
+
+	return map[string]any{"comments": out, "error": ""}
 }

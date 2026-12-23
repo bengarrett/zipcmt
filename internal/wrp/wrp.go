@@ -109,7 +109,8 @@ func ReadAll(r io.Reader) ([]string, error) {
 
 		size := binary.BigEndian.Uint32(hdr[sizeStart:sizeEnd])
 		if binary.BigEndian.Uint16(hdr[trackStart:trackEnd]) != trackBan || size == 0 || size > maxBanner {
-			if err := skipPayload(r, seeker, canSeek, int64(size)); err != nil {
+			skipErr := skipPayload(r, seeker, canSeek, int64(size))
+			if skipErr != nil {
 				break
 			}
 			continue
@@ -129,7 +130,7 @@ func ReadAll(r io.Reader) ([]string, error) {
 		}
 	}
 
-	return banners, nil
+	return banners, nil //nolint:nilerr
 }
 
 func skipPayload(r io.Reader, seeker io.ReadSeeker, canSeek bool, n int64) error {
@@ -138,10 +139,16 @@ func skipPayload(r io.Reader, seeker io.ReadSeeker, canSeek bool, n int64) error
 	}
 	if canSeek {
 		_, err := seeker.Seek(n, io.SeekCurrent)
-		return err
+		if err != nil {
+			return fmt.Errorf("seek wrp block: %w", err)
+		}
+		return nil
 	}
 	_, err := io.CopyN(io.Discard, r, n)
-	return err
+	if err != nil {
+		return fmt.Errorf("skip wrp block: %w", err)
+	}
+	return nil
 }
 
 func decodeBanner(raw []byte, a algo) string {

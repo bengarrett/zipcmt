@@ -140,24 +140,32 @@ async function scanFiles(files) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const res = window.zipcmtRead(path, bytes, false);
-    if (res.error || !res.comment) continue;
+    const res = window.zipcmtReadAll(path, bytes, false);
+    if (res.error || !res.comments || res.comments.length === 0) continue;
 
-    if (!showDupes) {
-      const h = await sha256(res.comment);
-      if (seen.has(h)) continue;
-      seen.add(h);
+    const total = res.comments.length;
+    for (let idx = 0; idx < total; idx++) {
+      const comment = res.comments[idx];
+      if (!comment) continue;
+      if (!showDupes) {
+        const h = await sha256(comment);
+        if (seen.has(h)) continue;
+        seen.add(h);
+      }
+      results.push({
+        path,
+        displayPath: total > 1 ? `${path} (${idx + 1}/${total})` : path,
+        bannerIndex: idx,
+        bannerCount: total,
+        ext: ext.slice(1).toUpperCase(),
+        size: file.size,
+        cmtBytes: new TextEncoder().encode(comment).length,
+        lines: comment.split(/\r?\n/).length,
+        lastModified: file.lastModified,
+        file,
+        comment,
+      });
     }
-    results.push({
-      path,
-      ext: ext.slice(1).toUpperCase(),
-      size: file.size,
-      cmtBytes: new TextEncoder().encode(res.comment).length,
-      lines: res.comment.split(/\r?\n/).length,
-      lastModified: file.lastModified,
-      file,
-      comment: res.comment,
-    });
   }
 
   const ms = Math.round(performance.now() - t0);
@@ -182,7 +190,7 @@ function renderList() {
     btn.className = 'item' + (idx === selected ? ' active' : '');
     const badge = String(Math.min(item.lines, 99)).padStart(2, '0');
     btn.innerHTML = `<span class="item-name"></span><span class="badge">${badge}</span>`;
-    btn.querySelector('.item-name').textContent = item.path;
+    btn.querySelector('.item-name').textContent = item.displayPath || item.path;
     btn.addEventListener('click', () => selectItem(idx));
     listEl.appendChild(btn);
   });
@@ -227,7 +235,7 @@ function selectItem(idx) {
   if (idx < 0 || idx >= results.length) return;
   selected = idx;
   const item = results[idx];
-  previewTitle.textContent = item.path;
+  previewTitle.textContent = item.displayPath || item.path;
 
   const cmtBytes = item.cmtBytes;
   const lines = item.lines;
@@ -537,14 +545,20 @@ saveRawBtn.addEventListener('click', async () => {
   if (selected < 0) return;
   const item = results[selected];
   const bytes = new Uint8Array(await item.file.arrayBuffer());
-  const res = window.zipcmtRead(item.path, bytes, true);
-  if (res.error || !res.rawBytes) return;
+  const res = window.zipcmtReadAll(item.path, bytes, true);
+  if (res.error || !res.rawBytes || !res.rawBytes[item.bannerIndex]) return;
   const base = item.path
     .split(/[\\/]/)
     .pop()
     .replace(/\.[^.]+$/, '');
-  const blob = new Blob([res.rawBytes], { type: 'application/octet-stream' });
-  triggerDownload(blob, base + '-zipcomment.txt');
+  const suffix =
+    item.bannerCount > 1
+      ? `-zipcomment.${item.bannerIndex + 1}.txt`
+      : '-zipcomment.txt';
+  const blob = new Blob([res.rawBytes[item.bannerIndex]], {
+    type: 'application/octet-stream',
+  });
+  triggerDownload(blob, base + suffix);
 });
 document.getElementById('clearBtn').addEventListener('click', () => {
   lastFiles = [];
