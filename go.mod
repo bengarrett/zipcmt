@@ -3,6 +3,7 @@ module github.com/bengarrett/zipcmt
 go 1.27.5
 
 require (
+	github.com/bengarrett/ansimate v0.0.0
 	github.com/bengarrett/retrotxtgo v1.2.6
 	github.com/bengarrett/sauce v1.2.13
 	github.com/dustin/go-humanize v1.1.0
@@ -13,6 +14,7 @@ require (
 )
 
 require (
+	github.com/deepteams/webp v1.2.9 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/mitchellh/go-homedir v1.1.0 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
@@ -24,3 +26,5 @@ require (
 )
 
 tool go.uber.org/nilaway/cmd/nilaway
+
+replace github.com/bengarrett/ansimate => ../ansimate

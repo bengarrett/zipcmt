@@ -5,8 +5,10 @@
 package main
 
 import (
+	"bytes"
 	"syscall/js"
 
+	"github.com/bengarrett/ansimate"
 	"github.com/bengarrett/zipcmt/app"
 )
 
@@ -19,6 +21,7 @@ var (
 func main() {
 	js.Global().Set("zipcmtRead", js.FuncOf(readArchive))
 	js.Global().Set("zipcmtReadAll", js.FuncOf(readArchiveAll))
+	js.Global().Set("zipcmtRender", js.FuncOf(renderArchive))
 	js.Global().Set("zipcmtVersion", map[string]any{
 		"version": version,
 		"commit":  commit,
@@ -88,4 +91,35 @@ func readArchiveAll(_ js.Value, args []js.Value) any {
 	}
 
 	return map[string]any{"comments": out, "error": ""}
+}
+
+func renderArchive(_ js.Value, args []js.Value) any {
+	const minArgs = 3
+	if len(args) < minArgs {
+		return map[string]any{"error": "expected (name, bytes, bannerIndex)"}
+	}
+
+	name := args[0].String()
+	jsBytes := args[1]
+	bannerIdx := args[2].Int()
+
+	buf := make([]byte, jsBytes.Get("byteLength").Int())
+	js.CopyBytesToGo(buf, jsBytes)
+
+	cmmts, err := app.ReadAllBytes(name, buf, true)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	if bannerIdx < 0 || bannerIdx >= len(cmmts) {
+		return map[string]any{"error": "banner index out of range"}
+	}
+
+	var out bytes.Buffer
+	if err := ansimate.Animate(&out, bytes.NewReader([]byte(cmmts[bannerIdx])), nil); err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+
+	webpOut := js.Global().Get("Uint8Array").New(out.Len())
+	js.CopyBytesToJS(webpOut, out.Bytes())
+	return map[string]any{"webp": webpOut, "error": ""}
 }

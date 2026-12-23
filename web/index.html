@@ -89,6 +89,7 @@
             <label class="wrap-toggle"
               ><input type="checkbox" id="optWrap" checked /> 80-col wrap</label
             >
+            <button type="button" id="animateBtn" hidden disabled>Animate</button>
             <button type="button" id="copyBtn" disabled>Copy</button>
             <button type="button" id="saveBtn" disabled>Download text</button>
             <button type="button" id="saveRawBtn" disabled>Download raw</button>
@@ -96,6 +97,7 @@
         </div>
         <div class="preview-meta" id="previewMeta" hidden></div>
         <pre class="terminal wrap80" id="previewBody"></pre>
+        <img id="previewImg" alt="Rendered archive comment" hidden style="max-width: 100%; height: auto;" />
       </section>
     </main>
 

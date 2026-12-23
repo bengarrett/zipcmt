@@ -102,6 +102,16 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+#animateBtn {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+#animateBtn:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+}
 .options {
   display: flex;
   flex-wrap: wrap;

@@ -3,6 +3,8 @@ const listEl = document.getElementById('list');
 const previewTitle = document.getElementById('previewTitle');
 const previewMeta = document.getElementById('previewMeta');
 const previewBody = document.getElementById('previewBody');
+const previewImg = document.getElementById('previewImg');
+const animateBtn = document.getElementById('animateBtn');
 const copyBtn = document.getElementById('copyBtn');
 const saveBtn = document.getElementById('saveBtn');
 const saveRawBtn = document.getElementById('saveRawBtn');
@@ -28,6 +30,8 @@ const defaultLogo = `     ______________________________________________________
 
 let lastFiles = [];
 let results = [];
+let previewImgURL = null;
+let showingAnimated = false;
 let selected = -1;
 let spinTimer = null;
 let spinText = '';
@@ -112,6 +116,7 @@ async function scanFiles(files) {
   results = [];
   selected = -1;
   let scanned = 0;
+  let dupesHidden = 0;
   const total = lastFiles.length;
   startSpinner(`Scanning 0 / ${total.toLocaleString()} files...`);
   await new Promise((r) => setTimeout(r, 0));
@@ -149,7 +154,10 @@ async function scanFiles(files) {
       if (!comment) continue;
       if (!showDupes) {
         const h = await sha256(comment);
-        if (seen.has(h)) continue;
+        if (seen.has(h)) {
+          dupesHidden++;
+          continue;
+        }
         seen.add(h);
       }
       results.push({
@@ -170,8 +178,12 @@ async function scanFiles(files) {
 
   const ms = Math.round(performance.now() - t0);
   const label = showDupes ? 'comments' : 'unique comments';
+  const hiddenNote =
+    dupesHidden > 0
+      ? `, ${dupesHidden.toLocaleString()} duplicate${dupesHidden === 1 ? '' : 's'} hidden`
+      : '';
   stopSpinner(
-    `Scanned ${scanned.toLocaleString()} archives, found ${results.length.toLocaleString()} ${label} (${ms.toLocaleString()} ms)`
+    `Scanned ${scanned.toLocaleString()} archives, found ${results.length.toLocaleString()} ${label}${hiddenNote} (${ms.toLocaleString()} ms)`
   );
   renderList();
   if (results.length > 0) selectItem(0);
@@ -241,6 +253,7 @@ function selectItem(idx) {
   const lines = item.lines;
   const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
   const hasANSI = /\x1b\[[0-9;]*m/.test(item.comment);
+  const hasAnim = /\x1b\[[0-9;? ]*[HfABCDJKsuxytp]|\x9b/.test(item.comment);
   const parts = [
     `Format: ${item.ext}`,
     `Archive: ${formatBytes(item.size)}`,
@@ -252,7 +265,10 @@ function selectItem(idx) {
   previewMeta.hidden = false;
 
   previewBody.classList.toggle('amiga', item.ext === 'DMS' || item.ext === 'WRP');
+  showTextPreview();
   renderPreview(item.comment);
+  animateBtn.hidden = !hasAnim;
+  animateBtn.disabled = !hasAnim;
   copyBtn.disabled = false;
   saveBtn.disabled = false;
   saveRawBtn.disabled = false;
@@ -318,7 +334,7 @@ function escapeHTML(s) {
 
 // Render ANSI escape sequences (colors and cursor movement) onto an 80-column cell grid.
 function ansiToHTML(text) {
-  if (!text.includes('\x1b[')) return escapeHTML(text);
+  if (!text.includes('\x1b[') && !text.includes('\x9b')) return escapeHTML(text);
 
   const cols = 80;
   const grid = [];
@@ -369,7 +385,7 @@ function ansiToHTML(text) {
     col++;
   };
 
-  const re = /\x1b\[([0-9;? ]*)([A-Za-z])/g;
+  const re = /(?:\x1b\[|\x9b)([0-9;? ]*)([A-Za-z])/g;
   let last = 0,
     m;
   while ((m = re.exec(text)) !== null) {
@@ -541,6 +557,48 @@ saveBtn.addEventListener('click', () => {
   const blob = new Blob([item.comment], { type: 'text/plain;charset=utf-8' });
   triggerDownload(blob, base + '-zipcomment.txt');
 });
+function showTextPreview() {
+  showingAnimated = false;
+  previewImg.hidden = true;
+  previewBody.hidden = false;
+  animateBtn.textContent = 'Animate';
+  if (previewImgURL) {
+    URL.revokeObjectURL(previewImgURL);
+    previewImgURL = null;
+  }
+}
+
+animateBtn.addEventListener('click', async () => {
+  if (selected < 0) return;
+  if (showingAnimated) {
+    showTextPreview();
+    return;
+  }
+  const item = results[selected];
+  animateBtn.disabled = true;
+  animateBtn.textContent = 'Rendering...';
+  await new Promise((r) => setTimeout(r, 0));
+  try {
+    const bytes = new Uint8Array(await item.file.arrayBuffer());
+    const res = window.zipcmtRender(item.path, bytes, item.bannerIndex || 0);
+    if (res.error || !res.webp) {
+      statusEl.textContent = `Render error: ${res.error || 'empty output'}`;
+      showTextPreview();
+      return;
+    }
+    if (previewImgURL) URL.revokeObjectURL(previewImgURL);
+    const blob = new Blob([res.webp], { type: 'image/webp' });
+    previewImgURL = URL.createObjectURL(blob);
+    previewImg.src = previewImgURL;
+    previewBody.hidden = true;
+    previewImg.hidden = false;
+    showingAnimated = true;
+    animateBtn.textContent = 'Text';
+  } finally {
+    animateBtn.disabled = false;
+  }
+});
+
 saveRawBtn.addEventListener('click', async () => {
   if (selected < 0) return;
   const item = results[selected];
