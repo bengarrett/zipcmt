@@ -163,6 +163,38 @@ func Read(name string, raw bool) (string, error) {
 	return decodeRaw(name, cmmt, raw)
 }
 
+// ReadAll reads all archive comments or embedded banners from the named file.
+// For formats that support multiple embedded banners (currently .wrp), each
+// banner is returned as a separate slice element.
+func ReadAll(name string, raw bool) ([]string, error) {
+	if filepath.Ext(strings.ToLower(name)) == awrp {
+		rawBanners, err := wrp.ReadAllFile(name)
+		if err != nil {
+			return nil, ErrRead
+		}
+		out := make([]string, 0, len(rawBanners))
+		for _, b := range rawBanners {
+			decoded, err := decodeRaw(name, b, raw)
+			if err != nil {
+				return nil, err
+			}
+			if decoded != "" {
+				out = append(out, decoded)
+			}
+		}
+		return out, nil
+	}
+
+	cmmt, err := Read(name, raw)
+	if err != nil {
+		return nil, err
+	}
+	if cmmt == "" {
+		return nil, nil
+	}
+	return []string{cmmt}, nil
+}
+
 // ReadBytes reads an archive comment from an in-memory byte slice
 // and is used for WASM support.
 // The archive format is selected by the file extension of name.
@@ -197,7 +229,6 @@ func decodeRaw(name, cmmt string, raw bool) (string, error) {
 	if ext := filepath.Ext(strings.ToLower(name)); ext == adms || ext == awrp {
 		cmmt = strings.ReplaceAll(cmmt, "\x9b\x9b", "\x9b")
 		cmmt = strings.ReplaceAll(cmmt, "\x9b", "\x1b[")
-		cmmt = strings.TrimPrefix(cmmt, "\x0c")
 	}
 
 	p := []byte(cmmt)
@@ -403,33 +434,35 @@ func (c *Config) WalkDir(root string) error { //nolint: cyclop,funlen,gocognit
 			fmt.Fprint(os.Stdout, "\r", color.Secondary.Sprint("Scanned "),
 				color.Primary.Sprintf("%d archives", c.Zips))
 		}
-		// read zip file comment
-		cmmt, err := Read(path, c.Raw)
+		// read zip file comment(s)
+		cmmts, err := ReadAll(path, c.Raw)
 		if err != nil {
 			if !errors.Is(err, ErrRead) {
 				c.Error(err)
 			}
 			return nil
 		}
-		if cmmt == "" {
-			return nil
-		}
-		// hash the comment
-		if !c.Dupes {
-			hash := sha256.Sum256([]byte(strings.TrimSpace(cmmt)))
-			if c.hashes[hash] {
-				return nil
+		for i, cmmt := range cmmts {
+			if cmmt == "" {
+				continue
 			}
-			c.hashes[hash] = true
+			// hash the comment
+			if !c.Dupes {
+				hash := sha256.Sum256([]byte(strings.TrimSpace(cmmt)))
+				if c.hashes[hash] {
+					continue
+				}
+				c.hashes[hash] = true
+			}
+			c.Cmmts++
+			// print the comment
+			fmt.Fprint(os.Stdout, c.Separator(path))
+			if c.Print {
+				stdout(cmmt)
+			}
+			// save the comment to a text file
+			c.comment(d, cmmt, path, i+1, len(cmmts))
 		}
-		c.Cmmts++
-		// print the comment
-		fmt.Fprint(os.Stdout, c.Separator(path))
-		if c.Print {
-			stdout(cmmt)
-		}
-		// save the comment to a text file
-		c.comment(d, cmmt, path)
 		return err
 	})
 
@@ -754,7 +787,7 @@ func (c *Config) save(dat save) bool {
 	return true
 }
 
-func (c *Config) comment(d fs.DirEntry, cmmt, path string) {
+func (c *Config) comment(d fs.DirEntry, cmmt, path string, index, total int) {
 	// save the comment to a text file
 	dat := save{
 		name: "",
@@ -764,8 +797,14 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string) {
 		ow:   c.Overwrite,
 	}
 
+	exportName := cmnt.ExportName(path)
+	if total > 1 {
+		ext := filepath.Ext(exportName)
+		exportName = fmt.Sprintf("%s.%d%s", strings.TrimSuffix(exportName, ext), index, ext)
+	}
+
 	if c.Export {
-		dat.name = cmnt.ExportName(path)
+		dat.name = exportName
 		if c.save(dat) {
 			_ = c.WriteLog("SAVED: " + dat.name + " " + humanize.Bytes(uint64(len(cmmt))))
 			c.saved++
@@ -773,7 +812,8 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string) {
 	}
 
 	if c.SaveName != "" {
-		dat.name = c.exports.Unique(path, c.SaveName)
+		dat.name = c.exports.Find(filepath.Join(c.SaveName, filepath.Base(exportName)))
+		c.exports[dat.name] = true
 		c.names += uint(len(dat.name))
 		if c.save(dat) {
 			_ = c.WriteLog(fmt.Sprintf("SAVED: %s (%s) << %s",
@@ -783,8 +823,16 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string) {
 	}
 }
 
-// stdout prints the cmmt with an ANSI reset command.
+// stdout prints the cmmt with screen-reset sequences stripped and a trailing ANSI reset.
 func stdout(cmmt string) {
 	const resetCmd = "\033[0m"
+	cmmt = strings.NewReplacer(
+		"\x1bc", "", // VT100 RIS (reset to initial state)
+		"\x0c", "", // Form feed (clear screen)
+		"\x1b[2J", "", // Erase entire display
+		"\x1b[3J", "", // Erase display and scrollback
+		"\x1b[H", "", // Cursor home
+		"\x1b[1;1H", "", // Cursor home (explicit)
+	).Replace(cmmt)
 	fmt.Fprintf(os.Stdout, "%s%s\n", cmmt, resetCmd)
 }

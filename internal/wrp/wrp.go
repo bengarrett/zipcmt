@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 const (
@@ -52,38 +53,95 @@ func ReadFile(name string) (string, error) {
 	return Read(f)
 }
 
-// Read extracts the embedded banner from a Warp v1.1 stream.
+// ReadAllFile opens the named Warp v1.1 (.wrp) file and returns each embedded
+// banner as a separate slice element.
+func ReadAllFile(name string) ([]string, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("open wrp: %w", err)
+	}
+	defer f.Close()
+
+	return ReadAll(f)
+}
+
+// Read extracts all embedded banners from a Warp v1.1 stream joined by "\n\n".
 //
-// It supports all 4 Warp compression modes:
+// It walks the block headers without decompressing disk tracks (using Seek
+// when r implements io.ReadSeeker) and supports all 4 Warp compression modes:
 //   - stored
 //   - LZW+RLE
 //   - Huffman+RLE
 //   - RLE.
 func Read(r io.Reader) (string, error) {
-	var hdr [headerLen]byte
-	_, err := io.ReadFull(r, hdr[:])
+	banners, err := ReadAll(r)
 	if err != nil {
-		return "", ErrInvalid
+		return "", err
 	}
-	if !bytes.Equal(hdr[:magicLen], signature) || hdr[algoHiIdx] != 0 || hdr[algoLoIdx] > byte(algoRLE) {
-		return "", ErrInvalid
-	}
-	if binary.BigEndian.Uint16(hdr[trackStart:trackEnd]) != trackBan {
-		return "", nil
+	return strings.Join(banners, "\n\n"), nil
+}
+
+// ReadAll extracts each embedded banner (track 0xFFFF) from a Warp v1.1 stream
+// as a separate slice element without decompressing disk tracks.
+func ReadAll(r io.Reader) ([]string, error) {
+	seeker, canSeek := r.(io.ReadSeeker)
+	var (
+		hdr     [headerLen]byte
+		banners []string
+		blocks  int
+	)
+
+	for {
+		_, err := io.ReadFull(r, hdr[:])
+		if err != nil {
+			if blocks == 0 {
+				return nil, ErrInvalid
+			}
+			break
+		}
+		if !bytes.Equal(hdr[:magicLen], signature) || hdr[algoHiIdx] != 0 || hdr[algoLoIdx] > byte(algoRLE) {
+			if blocks == 0 {
+				return nil, ErrInvalid
+			}
+			break
+		}
+		blocks++
+
+		size := binary.BigEndian.Uint32(hdr[sizeStart:sizeEnd])
+		if binary.BigEndian.Uint16(hdr[trackStart:trackEnd]) != trackBan || size == 0 || size > maxBanner {
+			if err := skipPayload(r, seeker, canSeek, int64(size)); err != nil {
+				break
+			}
+			continue
+		}
+
+		raw := make([]byte, size)
+		_, err = io.ReadFull(r, raw)
+		if err != nil {
+			if blocks == 1 {
+				return nil, ErrInvalid
+			}
+			break
+		}
+
+		if ban := strings.TrimRight(decodeBanner(raw, algo(hdr[algoLoIdx])), "\x00"); ban != "" {
+			banners = append(banners, ban)
+		}
 	}
 
-	size := binary.BigEndian.Uint32(hdr[sizeStart:sizeEnd])
-	if size == 0 || size > maxBanner {
-		return "", nil
-	}
+	return banners, nil
+}
 
-	raw := make([]byte, size)
-	_, err = io.ReadFull(r, raw)
-	if err != nil {
-		return "", ErrInvalid
+func skipPayload(r io.Reader, seeker io.ReadSeeker, canSeek bool, n int64) error {
+	if n <= 0 {
+		return nil
 	}
-
-	return decodeBanner(raw, algo(hdr[algoLoIdx])), nil
+	if canSeek {
+		_, err := seeker.Seek(n, io.SeekCurrent)
+		return err
+	}
+	_, err := io.CopyN(io.Discard, r, n)
+	return err
 }
 
 func decodeBanner(raw []byte, a algo) string {

@@ -101,3 +101,21 @@ func TestReadInvalid(t *testing.T) {
 		t.Errorf("Read() error = %v, want %v", err, wrp.ErrInvalid)
 	}
 }
+
+func TestReadMultipleBanners(t *testing.T) {
+	t.Parallel()
+
+	var data []byte
+	data = append(data, buildWRP(t, 0xFFFF, 0, []byte("First banner"))...)
+	data = append(data, buildWRP(t, 0, 0, []byte("disk track 0 payload"))...)
+	data = append(data, buildWRP(t, 0xFFFF, 0, []byte("Second banner\x00"))...)
+
+	want := "First banner\n\nSecond banner"
+	got, err := wrp.Read(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	if got != want {
+		t.Errorf("Read() = %q, want %q", got, want)
+	}
+}

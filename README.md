@@ -11,6 +11,7 @@ Zipcmt is a super-fast batch archive comment viewer and extractor.
 - Rarely see duplicate comments to avoid those annoying lists of identical site adverts.
 - Copy the source file last modification dates over to the saved comments.
 - Tailored for all terminal platforms.
+- Images with multiple banners such as Warp, will export.
 
 ## Downloads
 

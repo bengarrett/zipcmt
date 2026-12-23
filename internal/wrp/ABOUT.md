@@ -2,7 +2,7 @@ This wrp package was prompted using Gemini 4 Neon in December 2026.
 
 # Warp v1.1 Banner Extraction
 
-This package reads embedded BBS banners (track `0xFFFF`) from Amiga `.wrp` (Warp v1.1 by SDS Software) disk images without decompressing disk tracks.
+This package reads embedded BBS banners (track `0xFFFF`) from Amiga `.wrp` (Warp v1.1 by SDS Software) disk images without decompressing disk tracks. A single `.wrp` image can contain multiple `0xFFFF` banner blocks (for example, when a second BBS appends its own ad); `ReadAll` walks each 26-byte block header and skips non-banner payloads via `Seek` (or `io.CopyN` for non-seekable streams).
 
 ## Format Overview
 
