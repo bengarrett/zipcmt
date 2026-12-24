@@ -3,7 +3,7 @@ module github.com/bengarrett/zipcmt
 go 1.27.5
 
 require (
-	github.com/bengarrett/ansimate v1.3.0
+	github.com/bengarrett/ansimate v1.3.2
 	github.com/bengarrett/retrotxtgo v1.2.6
 	github.com/bengarrett/sauce v1.2.13
 	github.com/dustin/go-humanize v1.1.0
@@ -18,7 +18,7 @@ require (
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/mitchellh/go-homedir v1.1.0 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
-	go.uber.org/nilaway v0.0.0-20261213022608-ef4a899de7ae // indirect
+	go.uber.org/nilaway v0.0.0-20261223161700-00f5cfdb2c05 // indirect
 	golang.org/x/exp/typeparams v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
