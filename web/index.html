@@ -20,10 +20,13 @@
         </p>
         <p>
           This app uses WASM, runs locally, and
-          <strong>all uploads stay in this browser</strong>. Plus, zipcmt is
-          available as
+          <strong>all uploads stay in this browser</strong>.
+          <br />
           <a href="https://github.com/bengarrett/zipcmt"
-            >a terminal tool and a Go package</a
+            >zipcmt is available as a terminal tool and a Go package</a
+          >, and
+          <a href="https://bengarrett.github.io/ansimate/"
+            >ANSImate is used for Topaz ANSI</a
           >.
         </p>
       </div>
@@ -89,7 +92,9 @@
             <label class="wrap-toggle"
               ><input type="checkbox" id="optWrap" checked /> 80-col wrap</label
             >
-            <button type="button" id="animateBtn" hidden disabled>Topaz ANSI</button>
+            <button type="button" id="animateBtn" hidden disabled>
+              Topaz ANSI
+            </button>
             <button type="button" id="copyBtn" disabled>Copy</button>
             <button type="button" id="saveBtn" disabled>Download text</button>
             <button type="button" id="saveImgBtn" hidden>Download image</button>
@@ -98,7 +103,11 @@
         </div>
         <div class="preview-meta" id="previewMeta" hidden></div>
         <pre class="terminal wrap80" id="previewBody"></pre>
-        <img id="previewImg" alt="Rendered archive comment" hidden style="max-width: 100%; height: auto;" />
+        <img
+          id="previewImg"
+          alt="Rendered archive comment"
+          hidden
+        />
       </section>
     </main>
 

@@ -112,6 +112,11 @@ button:disabled {
   background: var(--accent);
   color: var(--bg);
 }
+#previewImg {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+}
 .options {
   display: flex;
   flex-wrap: wrap;

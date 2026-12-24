@@ -151,8 +151,8 @@ async function scanFiles(files) {
     const res = window.zipcmtReadAll(path, bytes, false);
     if (res.error || !res.comments || res.comments.length === 0) continue;
 
-    const total = res.comments.length;
-    for (let idx = 0; idx < total; idx++) {
+    const count = res.comments.length;
+    for (let idx = 0; idx < count; idx++) {
       const comment = res.comments[idx];
       if (!comment) continue;
       if (!showDupes) {
@@ -165,9 +165,9 @@ async function scanFiles(files) {
       }
       results.push({
         path,
-        displayPath: total > 1 ? `${path} (${idx + 1}/${total})` : path,
+        displayPath: count > 1 ? `${path} (${idx + 1}/${count})` : path,
         bannerIndex: idx,
-        bannerCount: total,
+        bannerCount: count,
         ext: ext.slice(1).toUpperCase(),
         size: file.size,
         cmtBytes: new TextEncoder().encode(comment).length,
@@ -236,12 +236,12 @@ function wrap80Text(text) {
     .join('\n');
 }
 
-function renderPreview(comment) {
+function renderPreview(comment, isAmiga = false) {
   const wrap = document.getElementById('optWrap').checked;
-  if (!comment.includes('\x1b[')) {
+  if (!comment.includes('\x1b[') && !comment.includes('\x9b')) {
     previewBody.textContent = wrap ? wrap80Text(comment) : comment;
   } else {
-    previewBody.innerHTML = ansiToHTML(comment);
+    previewBody.innerHTML = ansiToHTML(comment, isAmiga);
   }
 }
 
@@ -257,19 +257,22 @@ function selectItem(idx) {
   const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
   const hasANSI = /\x1b\[[0-9;]*m/.test(item.comment);
   const hasAnim = /\x1b\[[0-9;? ]*[HfABCDJKsuxytp]|\x9b/.test(item.comment);
+  const isAmiga = item.ext === 'DMS' || item.ext === 'WRP';
   const parts = [
     `Format: ${item.ext}`,
     `Archive: ${formatBytes(item.size)}`,
     `Modified: ${mod}`,
-    `Comment: ${formatBytes(cmtBytes)} (${lines} ${lines === 1 ? 'line' : 'lines'})`,
+    isAmiga
+      ? `Comment: ${formatBytes(cmtBytes)}`
+      : `Comment: ${formatBytes(cmtBytes)} (${lines} ${lines === 1 ? 'line' : 'lines'})`,
   ];
   if (hasANSI) parts.push('ANSI');
   previewMeta.textContent = parts.join('  |  ');
   previewMeta.hidden = false;
 
-  previewBody.classList.toggle('amiga', item.ext === 'DMS' || item.ext === 'WRP');
+  previewBody.classList.toggle('amiga', isAmiga);
   showTextPreview();
-  renderPreview(item.comment);
+  renderPreview(item.comment, isAmiga);
   animateBtn.hidden = !hasAnim;
   animateBtn.disabled = !hasAnim;
   copyBtn.disabled = false;
@@ -294,6 +297,9 @@ function logoText() {
 }
 
 function clearPreview() {
+  showTextPreview();
+  animateBtn.hidden = true;
+  animateBtn.disabled = true;
   previewTitle.textContent = 'No archive selected';
   previewMeta.textContent = '';
   previewMeta.hidden = true;
@@ -336,8 +342,13 @@ function escapeHTML(s) {
 }
 
 // Render ANSI escape sequences (colors and cursor movement) onto an 80-column cell grid.
-function ansiToHTML(text) {
+function ansiToHTML(text, isAmiga = false) {
   if (!text.includes('\x1b[') && !text.includes('\x9b')) return escapeHTML(text);
+
+  const pal = window.zipcmtPalettes;
+  const src = pal ? (isAmiga ? pal.amiga : pal.vga) : null;
+  const colors = src ? src.slice(0, 8) : ansiColors;
+  const bright = src ? src.slice(8, 16) : ansiBright;
 
   const cols = 80;
   const grid = [];
@@ -412,10 +423,10 @@ function ansiToHTML(text) {
         } else if (c === 1) bold = true; // Bold / bright.
         else if (c === 7) invert = true; // Reverse video.
         else if (c === 27) invert = false; // Reverse video off.
-        else if (c >= 30 && c <= 37) fg = (bold ? ansiBright : ansiColors)[c - 30]; // Text color.
-        else if (c >= 90 && c <= 97) fg = ansiBright[c - 90]; // Bright text color.
-        else if (c >= 40 && c <= 47) bg = ansiColors[c - 40]; // Background color.
-        else if (c >= 100 && c <= 107) bg = ansiBright[c - 100]; // Bright background.
+        else if (c >= 30 && c <= 37) fg = (bold ? bright : colors)[c - 30]; // Text color.
+        else if (c >= 90 && c <= 97) fg = bright[c - 90]; // Bright text color.
+        else if (c >= 40 && c <= 47) bg = colors[c - 40]; // Background color.
+        else if (c >= 100 && c <= 107) bg = bright[c - 100]; // Bright background.
       }
     } else if (cmd === 'A') {
       // Move cursor up.
@@ -538,8 +549,19 @@ dropZone.addEventListener('drop', async (e) => {
   else stopSpinner('Ready');
 });
 
-copyBtn.addEventListener('click', () => {
+copyBtn.addEventListener('click', async () => {
   if (selected < 0) return;
+  if (showingAnimated && previewImgBlob && window.ClipboardItem) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ [previewImgBlob.type]: previewImgBlob }),
+      ]);
+      return;
+    } catch {
+      statusEl.textContent = 'Copy image is not supported by this browser';
+      return;
+    }
+  }
   navigator.clipboard.writeText(results[selected].comment);
 });
 function triggerDownload(blob, filename) {
@@ -557,8 +579,12 @@ saveBtn.addEventListener('click', () => {
     .split(/[\\/]/)
     .pop()
     .replace(/\.[^.]+$/, '');
+  const suffix =
+    item.bannerCount > 1
+      ? `-zipcomment.${item.bannerIndex + 1}.txt`
+      : '-zipcomment.txt';
   const blob = new Blob([item.comment], { type: 'text/plain;charset=utf-8' });
-  triggerDownload(blob, base + '-zipcomment.txt');
+  triggerDownload(blob, base + suffix);
 });
 function showTextPreview() {
   showingAnimated = false;
@@ -573,6 +599,21 @@ function showTextPreview() {
     previewImgURL = null;
   }
   previewImgBlob = null;
+  if (selected >= 0) {
+    const item = results[selected];
+    const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
+    const isAmiga = item.ext === 'DMS' || item.ext === 'WRP';
+    const parts = [
+      `Format: ${item.ext}`,
+      `Archive: ${formatBytes(item.size)}`,
+      `Modified: ${mod}`,
+      isAmiga
+        ? `Comment: ${formatBytes(item.cmtBytes)}`
+        : `Comment: ${formatBytes(item.cmtBytes)} (${item.lines} ${item.lines === 1 ? 'line' : 'lines'})`,
+    ];
+    if (/\x1b\[[0-9;]*m/.test(item.comment)) parts.push('ANSI');
+    previewMeta.textContent = parts.join('  |  ');
+  }
 }
 
 saveImgBtn.addEventListener('click', () => {
@@ -587,6 +628,23 @@ saveImgBtn.addEventListener('click', () => {
       ? `-zipcomment.${item.bannerIndex + 1}.${previewImgExt}`
       : `-zipcomment.${previewImgExt}`;
   triggerDownload(previewImgBlob, base + suffix);
+});
+
+previewImg.addEventListener('load', () => {
+  if (!showingAnimated || selected < 0) return;
+  const w = previewImg.naturalWidth;
+  const h = previewImg.naturalHeight;
+  if (!w || !h) return;
+  const item = results[selected];
+  const mod = item.lastModified ? new Date(item.lastModified).toLocaleString() : 'unknown';
+  const parts = [
+    `Format: ${item.ext}`,
+    `Archive: ${formatBytes(item.size)}`,
+    `Modified: ${mod}`,
+    `Comment: ${formatBytes(item.cmtBytes)} (${w}×${h} px)`,
+  ];
+  if (/\x1b\[[0-9;]*m/.test(item.comment)) parts.push('ANSI');
+  previewMeta.textContent = parts.join('  |  ');
 });
 
 animateBtn.addEventListener('click', async () => {
@@ -623,7 +681,6 @@ animateBtn.addEventListener('click', async () => {
     previewImg.src = previewImgURL;
     previewBody.hidden = true;
     previewImg.hidden = false;
-    copyBtn.hidden = true;
     saveBtn.hidden = true;
     saveImgBtn.hidden = false;
     showingAnimated = true;
@@ -669,7 +726,10 @@ document.querySelectorAll('#optDupes, .fmt').forEach((el) => {
 });
 document.getElementById('optWrap').addEventListener('change', (e) => {
   previewBody.classList.toggle('wrap80', e.target.checked);
-  if (selected >= 0) renderPreview(results[selected].comment);
+  if (selected >= 0) {
+    const item = results[selected];
+    renderPreview(item.comment, item.ext === 'DMS' || item.ext === 'WRP');
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (results.length === 0) return;
