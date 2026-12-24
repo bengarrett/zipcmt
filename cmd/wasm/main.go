@@ -6,6 +6,11 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"image/color"
+	"image/png"
+	"path/filepath"
+	"strings"
 	"syscall/js"
 
 	"github.com/bengarrett/ansimate"
@@ -22,6 +27,10 @@ func main() {
 	js.Global().Set("zipcmtRead", js.FuncOf(readArchive))
 	js.Global().Set("zipcmtReadAll", js.FuncOf(readArchiveAll))
 	js.Global().Set("zipcmtRender", js.FuncOf(renderArchive))
+	js.Global().Set("zipcmtPalettes", map[string]any{
+		"amiga": paletteHex(ansimate.PaletteAmiga),
+		"vga":   paletteHex(ansimate.PaletteVGA),
+	})
 	js.Global().Set("zipcmtVersion", map[string]any{
 		"version": version,
 		"commit":  commit,
@@ -114,12 +123,34 @@ func renderArchive(_ js.Value, args []js.Value) any {
 		return map[string]any{"error": "banner index out of range"}
 	}
 
+	ext := filepath.Ext(strings.ToLower(name))
+	isAmiga := ext == ".dms" || ext == ".wrp"
+	cfg := &ansimate.Config{Amiga: isAmiga}
+
 	var out bytes.Buffer
-	if err := ansimate.Animate(&out, bytes.NewReader([]byte(cmmts[bannerIdx])), nil); err != nil {
+	mime := "image/webp"
+	if isAmiga {
+		img, frameErr := ansimate.Frame(bytes.NewReader([]byte(cmmts[bannerIdx])), cfg)
+		if frameErr != nil {
+			return map[string]any{"error": frameErr.Error()}
+		}
+		if err = png.Encode(&out, img); err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		mime = "image/png"
+	} else if err = ansimate.Animate(&out, bytes.NewReader([]byte(cmmts[bannerIdx])), cfg); err != nil {
 		return map[string]any{"error": err.Error()}
 	}
 
-	webpOut := js.Global().Get("Uint8Array").New(out.Len())
-	js.CopyBytesToJS(webpOut, out.Bytes())
-	return map[string]any{"webp": webpOut, "error": ""}
+	imgOut := js.Global().Get("Uint8Array").New(out.Len())
+	js.CopyBytesToJS(imgOut, out.Bytes())
+	return map[string]any{"image": imgOut, "mime": mime, "error": ""}
+}
+
+func paletteHex(pal [16]color.NRGBA) []any {
+	out := make([]any, len(pal))
+	for i, c := range pal {
+		out[i] = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+	}
+	return out
 }

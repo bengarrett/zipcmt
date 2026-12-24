@@ -89,7 +89,7 @@ func TestCLI(t *testing.T) { //nolint:funlen
 		{
 			"scan bad",
 			[]string{"-scan=ace", "testdata"},
-			0,
+			2,
 			[]string{"unsupported archive type", "Scanned 0 archives"},
 			nil,
 		},

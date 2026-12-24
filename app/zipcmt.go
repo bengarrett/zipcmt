@@ -151,7 +151,7 @@ var (
 // The raw bool will return the comment in its original legacy encoding.
 // Otherwise the comment is returned as Unicode text.
 //
-// Supported extensions: .zip, .arc, .arj, .lha, .lzh, .pak, .rar, and .zoo.
+// Supported extensions: .zip, .arc, .arj, .dms, .lha, .lzh, .pak, .rar, .wrp, and .zoo.
 //
 // For performance, archive types are matched by file extension only,
 // without magic-byte detection.
@@ -211,9 +211,9 @@ func ReadAllBytes(name string, data []byte, raw bool) ([]string, error) {
 	var raws []string
 	var err error
 	switch ext {
-	case ".dms":
+	case adms:
 		raws, err = dms.ReadAll(bytes.NewReader(data))
-	case ".wrp":
+	case awrp:
 		raws, err = wrp.ReadAll(bytes.NewReader(data))
 	default:
 		cmmt, readErr := ReadBytes(name, data, raw)

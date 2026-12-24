@@ -7,6 +7,7 @@ const previewImg = document.getElementById('previewImg');
 const animateBtn = document.getElementById('animateBtn');
 const copyBtn = document.getElementById('copyBtn');
 const saveBtn = document.getElementById('saveBtn');
+const saveImgBtn = document.getElementById('saveImgBtn');
 const saveRawBtn = document.getElementById('saveRawBtn');
 const pickFiles = document.getElementById('pickFiles');
 const pickFolder = document.getElementById('pickFolder');
@@ -31,6 +32,8 @@ const defaultLogo = `     ______________________________________________________
 let lastFiles = [];
 let results = [];
 let previewImgURL = null;
+let previewImgBlob = null;
+let previewImgExt = 'webp';
 let showingAnimated = false;
 let selected = -1;
 let spinTimer = null;
@@ -561,12 +564,30 @@ function showTextPreview() {
   showingAnimated = false;
   previewImg.hidden = true;
   previewBody.hidden = false;
-  animateBtn.textContent = 'Animate';
+  copyBtn.hidden = false;
+  saveBtn.hidden = false;
+  saveImgBtn.hidden = true;
+  animateBtn.textContent = 'Topaz ANSI';
   if (previewImgURL) {
     URL.revokeObjectURL(previewImgURL);
     previewImgURL = null;
   }
+  previewImgBlob = null;
 }
+
+saveImgBtn.addEventListener('click', () => {
+  if (selected < 0 || !previewImgBlob) return;
+  const item = results[selected];
+  const base = item.path
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.[^.]+$/, '');
+  const suffix =
+    item.bannerCount > 1
+      ? `-zipcomment.${item.bannerIndex + 1}.${previewImgExt}`
+      : `-zipcomment.${previewImgExt}`;
+  triggerDownload(previewImgBlob, base + suffix);
+});
 
 animateBtn.addEventListener('click', async () => {
   if (selected < 0) return;
@@ -579,21 +600,34 @@ animateBtn.addEventListener('click', async () => {
   animateBtn.textContent = 'Rendering...';
   await new Promise((r) => setTimeout(r, 0));
   try {
-    const bytes = new Uint8Array(await item.file.arrayBuffer());
-    const res = window.zipcmtRender(item.path, bytes, item.bannerIndex || 0);
-    if (res.error || !res.webp) {
-      statusEl.textContent = `Render error: ${res.error || 'empty output'}`;
-      showTextPreview();
-      return;
+    let blob = item.renderedBlob;
+    let ext = item.renderedExt;
+    if (!blob) {
+      const bytes = new Uint8Array(await item.file.arrayBuffer());
+      const res = window.zipcmtRender(item.path, bytes, item.bannerIndex || 0);
+      if (res.error || !res.image) {
+        statusEl.textContent = `Render error: ${res.error || 'empty output'}`;
+        showTextPreview();
+        return;
+      }
+      const mime = res.mime || 'image/webp';
+      blob = new Blob([res.image], { type: mime });
+      ext = mime === 'image/png' ? 'png' : 'webp';
+      item.renderedBlob = blob;
+      item.renderedExt = ext;
     }
     if (previewImgURL) URL.revokeObjectURL(previewImgURL);
-    const blob = new Blob([res.webp], { type: 'image/webp' });
+    previewImgBlob = blob;
+    previewImgExt = ext;
     previewImgURL = URL.createObjectURL(blob);
     previewImg.src = previewImgURL;
     previewBody.hidden = true;
     previewImg.hidden = false;
+    copyBtn.hidden = true;
+    saveBtn.hidden = true;
+    saveImgBtn.hidden = false;
     showingAnimated = true;
-    animateBtn.textContent = 'Text';
+    animateBtn.textContent = 'PC ANSI';
   } finally {
     animateBtn.disabled = false;
   }

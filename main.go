@@ -123,7 +123,8 @@ func main() {
 		if err != nil {
 			configs.Error(err)
 			fmt.Fprintln(os.Stdout, configs.Status())
-			return
+			const cliErr = 2
+			os.Exit(cliErr)
 		}
 		configs.Archives = a
 	}
