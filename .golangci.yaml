@@ -19,6 +19,7 @@ linters:
             - $gostd
             - 'golang.org/x/sys'
             - 'golang.org/x/text'
+            - 'github.com/alecthomas/kong'
             - 'github.com/nalgeon/be'
             - 'github.com/bengarrett/zipcmt'
             - 'github.com/bengarrett/retrotxtgo'

@@ -57,7 +57,7 @@ func TestCLI(t *testing.T) { //nolint:funlen
 		wantAbsent  []string
 	}{
 		{"version", []string{"-q", "--version"}, 0, []string{"zipcmt v"}, nil},
-		{"help", []string{"-h"}, 0, []string{"Usage:", "Output:", "Scanning:", "Saving:"}, nil},
+		{"help", []string{"-h"}, 0, []string{"Usage:", "Saving:", "Filter:", "Comments:", "Misc:", "Info:"}, nil},
 		{"no args", nil, 2, []string{"requires at least one directory"}, nil},
 		{
 			"default",
@@ -77,6 +77,9 @@ func TestCLI(t *testing.T) { //nolint:funlen
 			[]string{"example test comment"},
 		},
 		{"raw", []string{"-raw", "testdata"}, 0, []string{"example test comment"}, nil},
+		{"raw short", []string{"-e", "testdata"}, 0, []string{"example test comment"}, nil},
+		{"combined short", []string{"-qa", "testdata"}, 0, []string{"example test comment"}, []string{"Scanned"}},
+		{"flags after dir", []string{"testdata", "--raw"}, 0, []string{"example test comment"}, nil},
 		{"arc", []string{"testdata/arc"}, 0, []string{"Scanned 3 archives", "defacto2.net"}, nil},
 		{"dms", []string{"testdata/dms"}, 0, []string{"Scanned 3 archives", "2 unique comments", "defacto2.net"}, nil},
 		{"lha", []string{"testdata/lha"}, 0, []string{"Scanned 2 archives", "ジップコメント"}, nil},

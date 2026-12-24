@@ -1,3 +1,5 @@
+github.com/alecthomas/kong v1.12.1 h1:iq6aMJDcFYP9uFrLdsiZQ2ZMmcshduyGv4Pek0MQPW0=
+github.com/alecthomas/kong v1.12.1/go.mod h1:p2vqieVMeTAnaC83txKtXe8FLke2X07aruPWXyMPQrU=
 github.com/bengarrett/ansimate v1.3.2 h1:XKcSddz6n2zYZbwyYb7kac07MFcFA7/KGgGktKRatUU=
 github.com/bengarrett/ansimate v1.3.2/go.mod h1:RCdNFHRLD8w+snAoNFGX7FWtxNVjK9spJ/2UE3F1rU0=
 github.com/bengarrett/retrotxtgo v1.2.6 h1:aF4f2a6eAqWdX+WK7PLdVgDe2EjozwbtAd6rCK1P9vU=
