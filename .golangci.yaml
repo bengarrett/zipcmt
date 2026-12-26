@@ -21,6 +21,7 @@ linters:
             - 'golang.org/x/text'
             - 'github.com/alecthomas/kong'
             - 'github.com/nalgeon/be'
+            - 'github.com/bengarrett/library'
             - 'github.com/bengarrett/zipcmt'
             - 'github.com/bengarrett/retrotxtgo'
             - 'github.com/bengarrett/sauce'
