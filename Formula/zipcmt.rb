@@ -1,13 +1,13 @@
 class Zipcmt < Formula
   desc "Zip Comment, the file comment viewer and extractor"
   homepage "https://github.com/bengarrett/zipcmt"
-  url "https://github.com/bengarrett/zipcmt/archive/refs/tags/v1.6.1.tar.gz"
-  sha256 "062bc9acc579d001d005c0958cb444a3e502f72dce3d742905bc31526a6dac16"
-  version "1.6.1"
+  url "https://github.com/bengarrett/zipcmt/archive/refs/tags/v1.6.4.tar.gz"
+  sha256 "5261c20d1e11f178ae22d8a92f0320e113fa2c23c0b9b8f5cd70e93a64061617"
+  version "1.6.4"
   license "LGPL-3.0-only"
 
-  @commit = "0ede15ca3c12025a3b90a3c7139d0e2a8698bfb9"
-  @build_date = "2026-12-25T09:51:15+11:00"
+  @commit = "ffbde7ff1e3b0dd3b3e32255492cccf457e0b935"
+  @build_date = "2026-12-26T13:57:41+10:00"
 
   livecheck do
     url :stable
