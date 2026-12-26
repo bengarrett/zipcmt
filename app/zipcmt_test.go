@@ -561,3 +561,56 @@ func Test_Read(t *testing.T) {
 		})
 	}
 }
+
+func TestSaveCaseCollision(t *testing.T) {
+	t.Parallel()
+
+	srcDir := t.TempDir()
+	saveDir := t.TempDir()
+	dirA := filepath.Join(srcDir, "a")
+	dirB := filepath.Join(srcDir, "b")
+	if err := os.MkdirAll(dirA, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dirB, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	writeZip := func(path, comment string) {
+		t.Helper()
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := zip.NewWriter(f)
+		if err := w.SetComment(comment); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeZip(filepath.Join(dirA, "Sample.zip"), "first comment")
+	writeZip(filepath.Join(dirB, "sample.zip"), "second comment")
+
+	c := &app.Config{
+		SaveName: saveDir,
+		Quiet:    true,
+	}
+	c.SetTest()
+	if err := c.WalkDir(srcDir); err != nil {
+		t.Fatalf("WalkDir() error = %v", err)
+	}
+
+	entries, err := os.ReadDir(saveDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("saved %d files, want 2", len(entries))
+	}
+}

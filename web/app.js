@@ -351,6 +351,7 @@ function ansiToHTML(text, isAmiga = false) {
   const bright = src ? src.slice(8, 16) : ansiBright;
 
   const cols = 80;
+  const maxRows = 10000;
   const grid = [];
   let row = 0,
     col = 0,
@@ -362,7 +363,8 @@ function ansiToHTML(text, isAmiga = false) {
     invert = false;
 
   const ensureRow = (r) => {
-    while (grid.length <= r) grid.push([]);
+    const clamped = Math.min(r, maxRows - 1);
+    while (grid.length <= clamped) grid.push([]);
   };
   const putChar = (ch) => {
     if (ch === '\r') {
@@ -370,7 +372,7 @@ function ansiToHTML(text, isAmiga = false) {
       return;
     }
     if (ch === '\n') {
-      row++;
+      row = Math.min(maxRows - 1, row + 1);
       col = 0;
       return;
     }
@@ -383,13 +385,13 @@ function ansiToHTML(text, isAmiga = false) {
     if (ch === '\t') {
       col = (Math.floor(col / 8) + 1) * 8;
       if (col >= cols) {
-        row++;
+        row = Math.min(maxRows - 1, row + 1);
         col = 0;
       }
       return;
     }
     if (col >= cols) {
-      row++;
+      row = Math.min(maxRows - 1, row + 1);
       col = 0;
     }
     ensureRow(row);
@@ -433,7 +435,7 @@ function ansiToHTML(text, isAmiga = false) {
       row = Math.max(0, row - n1);
     } else if (cmd === 'B') {
       // Move cursor down.
-      row += n1;
+      row = Math.min(maxRows - 1, row + n1);
     } else if (cmd === 'C') {
       // Move cursor right.
       col = Math.min(cols - 1, col + n1);
@@ -442,14 +444,14 @@ function ansiToHTML(text, isAmiga = false) {
       col = Math.max(0, col - n1);
     } else if (cmd === 'H' || cmd === 'f') {
       // Jump to row and column.
-      row = Math.max(0, (nums[0] || 1) - 1);
-      col = Math.max(0, (nums[1] || 1) - 1);
+      row = Math.min(maxRows - 1, Math.max(0, (nums[0] || 1) - 1));
+      col = Math.min(cols - 1, Math.max(0, (nums[1] || 1) - 1));
     } else if (cmd === 'x') {
       // Amiga console pixel X offset (8px per column).
       col = Math.min(cols - 1, Math.floor((nums[0] || 0) / 8));
     } else if (cmd === 'y') {
       // Amiga console Y offset.
-      row = Math.max(0, (nums[0] || 1) - 1);
+      row = Math.min(maxRows - 1, Math.max(0, (nums[0] || 1) - 1));
     } else if (cmd === 's') {
       // Remember cursor spot.
       savedRow = row;
@@ -511,10 +513,13 @@ async function collectEntry(entry, out) {
     out.push(f);
   } else if (entry.isDirectory) {
     const reader = entry.createReader();
-    const entries = await new Promise((res, rej) =>
-      reader.readEntries(res, rej)
-    );
-    for (const child of entries) await collectEntry(child, out);
+    while (true) {
+      const entries = await new Promise((res, rej) =>
+        reader.readEntries(res, rej)
+      );
+      if (entries.length === 0) break;
+      for (const child of entries) await collectEntry(child, out);
+    }
   }
 }
 
@@ -565,11 +570,12 @@ copyBtn.addEventListener('click', async () => {
   navigator.clipboard.writeText(results[selected].comment);
 });
 function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 saveBtn.addEventListener('click', () => {

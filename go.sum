@@ -6,8 +6,8 @@ github.com/alecthomas/repr v0.5.2 h1:SU73FTI9D1P5UNtvseffFSGmdNci/O6RsqzeXJtP0Qs
 github.com/alecthomas/repr v0.5.2/go.mod h1:Fr0507jx4eOXV7AlPV6AVZLYrLIuIeSOWtW57eE/O/4=
 github.com/bengarrett/ansimate v1.3.2 h1:XKcSddz6n2zYZbwyYb7kac07MFcFA7/KGgGktKRatUU=
 github.com/bengarrett/ansimate v1.3.2/go.mod h1:RCdNFHRLD8w+snAoNFGX7FWtxNVjK9spJ/2UE3F1rU0=
-github.com/bengarrett/library v0.1.1 h1:p/gafEHTd25GdGchbhnQCk/P/SNPIL1vwY3iy1I2ncc=
-github.com/bengarrett/library v0.1.1/go.mod h1:Y5N9qwAO0TN3sNH3nL5N+76EBP2ZeyUUybHFcj4zNd8=
+github.com/bengarrett/library v0.1.5 h1:D5lSPvnGc+Yf14EZAKs8xa2Gy8tsAso++HGr3ekNzP8=
+github.com/bengarrett/library v0.1.5/go.mod h1:Y5N9qwAO0TN3sNH3nL5N+76EBP2ZeyUUybHFcj4zNd8=
 github.com/bengarrett/retrotxtgo v1.2.6 h1:aF4f2a6eAqWdX+WK7PLdVgDe2EjozwbtAd6rCK1P9vU=
 github.com/bengarrett/retrotxtgo v1.2.6/go.mod h1:2K2h0zNluL/co8G8PLOWxY8Bca/bteNje3ahibJjU2s=
 github.com/bengarrett/sauce v1.2.13 h1:NPkY8fGRDmphYWxSSOsg/fsDFedkzrN6v5SQr7YFQOM=

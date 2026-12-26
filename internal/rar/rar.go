@@ -35,6 +35,7 @@ const (
 	r4TypeSub    = 0x7A   // NEWSUB_HEAD (RAR 2.9-4.x)
 	r4TypeEnd    = 0x7B   // ENDARC_HEAD
 	r4FlagData   = 0x8000 // ADD_SIZE flag: 4-byte data size follows base header
+	r4AddSizeLen = 4      // length of uint32 LE ADD_SIZE field in RAR4 header
 	r4MethodStor = 0x30   // '0': stored uncompressed
 	r4CommMin    = 6      // COMM_HEAD extra: unpSize (2) + unpVer (1) + method (1) + crc (2)
 	r4CommMethod = 3      // offset of method byte in COMM_HEAD extra
@@ -156,8 +157,8 @@ func readRAR4(r io.ReadSeeker) string {
 		}
 
 		var dataSize int64
-		if flags&r4FlagData != 0 && len(extra) >= r5CRCLen {
-			dataSize = int64(binary.LittleEndian.Uint32(extra[0:r5CRCLen]))
+		if flags&r4FlagData != 0 && len(extra) >= r4AddSizeLen {
+			dataSize = int64(binary.LittleEndian.Uint32(extra[0:r4AddSizeLen]))
 		}
 
 		cmmt, found := parseRAR4Block(r, blkType, extra, dataSize)

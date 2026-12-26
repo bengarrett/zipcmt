@@ -172,6 +172,13 @@ func main() {
 		configs.Archives = a
 	}
 
+	cleanErr := configs.Clean()
+	if cleanErr != nil {
+		configs.Error(cleanErr)
+		fmt.Fprintln(os.Stdout, configs.Status())
+		os.Exit(cliErr)
+	}
+
 	configs.WalkDirs()
 
 	fmt.Fprintln(os.Stdout, configs.Status())

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +41,7 @@ import (
 
 // Archive bits of supported archive formats to scan.
 // A zero value scans all supported formats.
-type Archive uint8
+type Archive uint16
 
 const (
 	ZIP Archive = 1 << iota // .zip
@@ -158,7 +159,7 @@ var (
 func Read(name string, raw bool) (string, error) {
 	cmmt, err := readRaw(name)
 	if err != nil {
-		return "", ErrRead
+		return "", fmt.Errorf("%w: %w", ErrRead, err)
 	}
 
 	return decodeRaw(name, cmmt, raw)
@@ -178,7 +179,7 @@ func ReadAll(name string, raw bool) ([]string, error) {
 	if readFn != nil {
 		rawBanners, err := readFn(name)
 		if err != nil {
-			return nil, ErrRead
+			return nil, fmt.Errorf("%w: %w", ErrRead, err)
 		}
 		out := make([]string, 0, len(rawBanners))
 		for _, b := range rawBanners {
@@ -223,7 +224,7 @@ func ReadAllBytes(name string, data []byte, raw bool) ([]string, error) {
 		return []string{cmmt}, nil
 	}
 	if err != nil {
-		return nil, ErrRead
+		return nil, fmt.Errorf("%w: %w", ErrRead, err)
 	}
 	out := make([]string, 0, len(raws))
 	for _, r := range raws {
@@ -244,7 +245,7 @@ func ReadAllBytes(name string, data []byte, raw bool) ([]string, error) {
 func ReadBytes(name string, data []byte, raw bool) (string, error) {
 	cmmt, err := readRawBytes(name, data)
 	if err != nil {
-		return "", ErrRead
+		return "", fmt.Errorf("%w: %w", ErrRead, err)
 	}
 
 	return decodeRaw(name, cmmt, raw)
@@ -804,27 +805,27 @@ func (c *Config) save(dat save) bool {
 		c.Error(fmt.Errorf("%s: %w", dat.name, err))
 		return false
 	}
-	// Defer Chtimes before Close so the file is closed first;
-	// on Windows, closing an open handle can fail Chtimes or overwrite the mtime.
-	if !dat.mod.IsZero() {
-		defer func() {
-			err := os.Chtimes(dat.name, time.Now(), dat.mod)
-			if err != nil {
-				c.Error(fmt.Errorf("%s: %w", dat.name, err))
-			}
-		}()
-	}
-	defer dst.Close()
 	if dat.cmmt[len(dat.cmmt)-1:] != "\n" {
 		dat.cmmt += "\n"
 	}
 
-	const size = 4 * 1024
-	buf := make([]byte, size)
-	_, err = io.CopyBuffer(dst, strings.NewReader(dat.cmmt), buf)
-	if err != nil {
-		c.Error(fmt.Errorf("%s: %w", dat.name, err))
+	_, writeErr := io.WriteString(dst, dat.cmmt)
+	closeErr := dst.Close()
+	if writeErr != nil {
+		c.Error(fmt.Errorf("%s: %w", dat.name, writeErr))
 		return false
+	}
+	if closeErr != nil {
+		c.Error(fmt.Errorf("%s: %w", dat.name, closeErr))
+		return false
+	}
+
+	// Update mtime after closing so Windows does not fail or overwrite it.
+	if !dat.mod.IsZero() {
+		err = os.Chtimes(dat.name, time.Now(), dat.mod)
+		if err != nil {
+			c.Error(fmt.Errorf("%s: %w", dat.name, err))
+		}
 	}
 
 	return true
@@ -855,7 +856,11 @@ func (c *Config) comment(d fs.DirEntry, cmmt, path string, index, total int) {
 	}
 
 	if c.SaveName != "" {
-		dat.name = c.exports.Find(filepath.Join(c.SaveName, filepath.Base(exportName)))
+		base := filepath.Base(exportName)
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+			base = strings.ToLower(base)
+		}
+		dat.name = c.exports.Find(filepath.Join(c.SaveName, base))
 		c.exports[dat.name] = true
 		c.names += uint(len(dat.name))
 		if c.save(dat) {

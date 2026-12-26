@@ -27,7 +27,7 @@ func (c *Config) Error(err error) {
 	color.Error.Tips(fmt.Sprint(err))
 	err = c.WriteLog(fmt.Sprintf(format, err))
 	if err != nil {
-		log.Fatal(err)
+		color.Error.Tips(fmt.Sprint(err))
 	}
 }
 
@@ -116,7 +116,7 @@ func logName() string {
 	if err != nil {
 		dir, err2 := os.UserHomeDir()
 		if err2 != nil {
-			log.Fatalln(fmt.Errorf("log name user home dir: %w", err2))
+			return ""
 		}
 		name = filepath.Join(dir, filename)
 	}

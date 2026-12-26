@@ -28,7 +28,6 @@ const (
 	sizeEnd     = 17   // end offset of compressed size within file header
 	infoLenSize = 2    // uint16 LE length field on informational records
 	subtypeCmt  = 0    // informational record subtype 0: archive comment
-	maxInfoLen  = 64 * 1024
 )
 
 var ErrInvalid = errors.New("arc: invalid archive")
@@ -104,7 +103,7 @@ func readInfoRecord(r io.Reader) (string, error) {
 		return "", ErrInvalid
 	}
 	recLen := int(binary.LittleEndian.Uint16(lenBuf[:]))
-	if recLen == 0 || recLen > maxInfoLen {
+	if recLen == 0 {
 		return "", ErrInvalid
 	}
 

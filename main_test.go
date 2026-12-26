@@ -99,7 +99,7 @@ func TestCLI(t *testing.T) { //nolint:funlen
 		{
 			"bad save",
 			[]string{"-save=/no/such/directory", "testdata"},
-			0,
+			2,
 			[]string{"export directory cannot be found", "Scanned 0 archives"},
 			nil,
 		},
