@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/bengarrett/ansimate v1.3.2
-	github.com/bengarrett/library v0.0.0-20261226002116-97f5db812c2d
+	github.com/bengarrett/library v0.1.0
 	github.com/bengarrett/retrotxtgo v1.2.6
 	github.com/bengarrett/sauce v1.2.13
 	github.com/dustin/go-humanize v1.1.0
